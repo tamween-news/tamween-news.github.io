@@ -65,3 +65,8 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--g);border-color:
 .vidf{width:100%;border-radius:12px;margin:14px 0;background:#000}
 
 .img{position:relative;overflow:hidden}.img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.av{overflow:hidden;flex:none}.av img,.pav img{width:100%;height:100%;object-fit:cover}
+.pav{width:72px;height:72px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:700;font-size:28px;overflow:hidden;flex:none}
+.btn.big{padding:12px 32px;font-size:17px}
+label{font-size:13.5px;font-weight:700;color:var(--mut)}
+.card label{color:var(--ink)}
