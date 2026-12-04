@@ -454,3 +454,17 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
 .vbig .vcap{position:absolute;inset:auto 0 0 0;background:rgba(5,34,78,.88);color:#fff;font-size:12px;font-weight:800;padding:6px 8px;line-height:1.6}
 @media(max-width:1100px){.cards5{grid-template-columns:repeat(3,minmax(0,1fr))}.brand-txt{font-size:52px}}
 @media(max-width:860px){.cards5{grid-template-columns:repeat(2,minmax(0,1fr))}.mh-build{height:70px}.brand-txt{font-size:34px}}
+
+/* header board cards */
+.board-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 14px 12px;position:relative}
+.bcard{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);
+  border-radius:5px;padding:6px 12px 6px 10px;min-width:228px;box-shadow:0 3px 10px rgba(5,34,78,.07)}
+.bcard:hover{box-shadow:0 6px 16px rgba(5,34,78,.14)}
+.bcard .ph{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;background:var(--navy2);color:#fff;
+  display:grid;place-items:center;font-weight:900;font-size:16px}
+.bcard .ph img{width:100%;height:100%;object-fit:cover}
+.bcard .tx{display:flex;flex-direction:column;line-height:1.45}
+.bcard .tx i{font-style:normal;font-size:10.5px;color:var(--mut);font-weight:800}
+.bcard .tx b{font-size:13.5px;font-weight:900;color:var(--navy2)}
+.masthead .wrap{min-height:170px}
+@media(max-width:860px){.board-row{padding:0 10px 10px}.bcard{min-width:0;width:100%}}
