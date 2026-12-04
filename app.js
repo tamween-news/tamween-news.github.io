@@ -751,15 +751,37 @@ async function admin(){
 }
 
 /* ---------- admin actions ---------- */
+function wmLoad(u){
+  return new Promise(res=>{ const i = new Image(); i.crossOrigin = "anonymous";
+    i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
+}
+function stamp(c, lg){
+  const tw = Math.round(c.width * 0.22), th = Math.round(lg.height * tw / lg.width);
+  const m = Math.round(c.width * 0.03);
+  const g = c.getContext("2d");
+  g.globalAlpha = .9; g.drawImage(lg, m, c.height - th - m, tw, th); g.globalAlpha = 1;
+}
 function shrink(f){
-  return new Promise(res=>{
+  return new Promise(async res=>{
     if(!f.type.startsWith("image/") || f.type === "image/gif") return res(f);
     const u = URL.createObjectURL(f), i = new Image();
+    let lg = null;
+    if(C.WATERMARK){
+      try{ lg = await Promise.race([wmLoad(C.WATERMARK), new Promise(r=>setTimeout(()=>r(null),3000))]); }catch(e){ lg = null; }
+    }
+    const out = (cv) => cv.toBlob(b=>{ URL.revokeObjectURL(u);
+      res(b ? new File([b], f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}) : f); }, "image/jpeg", .72);
     i.onload = () => {
       const M = 1100, k = Math.min(1, M/Math.max(i.width,i.height));
       const c = document.createElement("canvas"); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k);
       c.getContext("2d").drawImage(i,0,0,c.width,c.height);
-      c.toBlob(b=>{ URL.revokeObjectURL(u); res(b? new File([b], f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}) : f); }, "image/jpeg", .72);
+      if(lg){ try{ stamp(c, lg); }catch(e){} }
+      try{ out(c); }
+      catch(e){
+        const c2 = document.createElement("canvas"); c2.width = c.width; c2.height = c.height;
+        c2.getContext("2d").drawImage(i,0,0,c.width,c.height);
+        out(c2);
+      }
     };
     i.onerror = () => res(f); i.src = u;
   });
