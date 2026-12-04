@@ -483,6 +483,7 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
   .bcard .ph{width:30px;height:30px;font-size:13px}
   .bcard .tx b{font-size:12.5px}
   .mainnav a{padding:10px 10px;font-size:13px}
+  .mainnav::after{content:"";position:absolute;top:0;left:0;width:24px;height:100%;background:linear-gradient(90deg,#05224E,rgba(5,34,78,0));pointer-events:none;z-index:2}
   .hero{height:300px}
   .hero h1{font-size:19px;padding:2px 8px 3px}
   .hero .sum{font-size:12.5px}
@@ -498,4 +499,10 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
   .vbig img{height:150px}
   body{font-size:14.5px}
 }
-@media(max-width:400px){.cards5{grid-template-columns:1fr}.brand-txt{font-size:30px}}
+@media(max-width:400px){
+  .brand-txt{font-size:30px}
+  .cards5{grid-template-columns:1fr 1fr;gap:6px}
+  .c5-b img{height:78px}
+  .c5-b{padding:6px}
+  .mainnav::after{content:"";position:absolute;top:0;left:0;width:24px;height:100%;background:linear-gradient(90deg,#05224E,rgba(5,34,78,0));pointer-events:none;z-index:2}
+}
