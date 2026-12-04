@@ -80,7 +80,7 @@ async function getHomeCfg(){
     const r = await api("/rest/v1/certs?select=id,image_url&title=eq.__home__");
     if(r && r[0]){ CFGID = r[0].id; o = r[0].image_url ? JSON.parse(r[0].image_url) : {}; }
   }catch(e){ o = {}; }
-  HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}, board:(o && o.board) || null};
+  HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}, board:(o && o.board) || null, wf:(o && o.wf) || {}, roles:(o && o.roles) || {}};
   BOARD = HOMECFG.board;
   return HOMECFG;
 }
@@ -498,122 +498,255 @@ async function search(q){
 }
 function doSearch(e){ e.preventDefault(); const v=(document.getElementById("q")||{}).value||""; location.hash="#/s/"+encodeURIComponent(v.trim()); return false; }
 
-/* ================= ADMIN ================= */
-function loginScreen(){
-  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
-  <div class="login"><div class="lg"><b>أخبار <i>التموين</i></b><span>لوحة تحكم الموقع</span></div>
-    <label>كلمة المرور</label><input id="pw" type="password" onkeydown="if(event.key==='Enter')login()" autofocus>
-    <div id="msg" class="err"></div>
-    <button class="btn red" style="width:100%;margin-top:8px" onclick="login()">دخول</button>
-  </div></div>`;
+/* ================= ADMIN · ROLES ================= */
+const DEF_PINS = {editor:"5150", desk:"7332", chief:"9041"};
+const ROLE_META = {
+  editor:{t:"محرر", i:"✍️", d:"يكتب الخبر ويرسله للدسك — مش بينشر"},
+  desk:{t:"الدسك والمراجعة", i:"🔎", d:"يراجع الأخبار ويعتمدها — مش بينشر"},
+  chief:{t:"رئيس التحرير ومجلس الإدارة", i:"👑", d:"ينشر ويتحكم في كل حاجة"}
+};
+const ST = {
+  draft:["مسودة","st-draft"], review:["بانتظار المراجعة","st-review"],
+  approved:["تمت المراجعة","st-approved"], published:["منشور","st-pub"]
+};
+let PINS = null;
+const role = () => sessionStorage.getItem("tw_role") || "";
+const setRole = r => sessionStorage.setItem("tw_role", r);
+async function hpin(s){
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tw|" + s));
+  return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
 }
-async function login(){
-  const p = document.getElementById("pw").value;
+async function loadPins(){ try{ const M = await getHomeCfg(); PINS = M.roles || {}; }catch(e){ PINS = {}; } }
+async function checkPin(r, pin){
+  const h = await hpin(pin);
+  if(PINS && PINS[r]) return PINS[r] === h;
+  return h === await hpin(DEF_PINS[r]);
+}
+function wfOf(a, M){
+  if(a.published) return "published";
+  const w = (M && M.wf) || {}, x = w[String(a.id)];
+  return (x && x.s) || "draft";
+}
+async function setWf(id, s){
+  const M = await getHomeCfg();
+  M.wf = M.wf || {};
+  if(s === "published") delete M.wf[String(id)];
+  else M.wf[String(id)] = {s:s, ts:Date.now(), by:role()};
+  await saveHomeCfg(M);
+}
+const stChip = s => { const m = ST[s] || ST.draft; return `<span class="stb ${m[1]}">${m[0]}</span>`; };
+const slotLabel = v => (SLOTS.find(s => s[0] === (v||"")) || SLOTS[0])[1];
+
+function loginScreen(msg){
+  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
+  <div class="login"><div class="lg"><b>أخبار <i>التموين</i></b><span>اختر صفتك واكتب رقم الدخول</span></div>
+  ${["editor","desk","chief"].map(r=>`<div class="rcard">
+    <div class="rh"><span class="ri">${ROLE_META[r].i}</span><div class="rt"><b>${ROLE_META[r].t}</b><span>${ROLE_META[r].d}</span></div></div>
+    <div class="rrow"><input id="pin_${r}" type="password" inputmode="numeric" autocomplete="off" placeholder="رقم الدخول" onkeydown="if(event.key==='Enter')enterRole('${r}')">
+    <button class="btn red" onclick="enterRole('${r}')">دخول</button></div></div>`).join("")}
+  <div id="msg" class="err">${esc(msg||"")}</div>
+  <div id="pwbox" style="display:none;margin-top:6px">
+    <label>كلمة مرور الحساب (مرة واحدة على هذا الجهاز)</label>
+    <input id="pw" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn red" style="width:100%;margin-top:8px" onclick="doLogin()">دخول</button>
+  </div></div></div>`;
+}
+async function enterRole(r){
+  const el = document.getElementById("pin_"+r), m = document.getElementById("msg");
+  const pin = ((el && el.value) || "").trim();
+  if(!pin){ if(m) m.textContent = "اكتب رقم الدخول"; return; }
+  await loadPins();
+  if(!(await checkPin(r, pin))){ if(m) m.textContent = "رقم الدخول غير صحيح"; if(el) el.value = ""; return; }
+  setRole(r);
+  if(tok()){ route(); return; }
+  const pb = document.getElementById("pwbox");
+  if(pb){ pb.style.display = "block"; const p = document.getElementById("pw"); if(p) p.focus(); }
+  if(m) m.textContent = "تمام ✔ اكتب كلمة مرور الحساب مرة واحدة على الجهاز ده";
+}
+async function doLogin(){
+  const p = (document.getElementById("pw")||{}).value || "";
   try{
     const r = await api("/auth/v1/token?grant_type=password",{method:"POST",json:{email:C.ADMIN_EMAIL,password:p}});
     localStorage.setItem("tw_tok", r.access_token); localStorage.setItem("tw_rt", r.refresh_token); route();
-  }catch(x){ document.getElementById("msg").textContent = "كلمة المرور غير صحيحة"; }
+  }catch(x){ const m = document.getElementById("msg"); if(m) m.textContent = "كلمة المرور غير صحيحة"; }
 }
-function logout(){ localStorage.removeItem("tw_tok"); localStorage.removeItem("tw_rt"); PROF=null; route(); }
+const login = doLogin;
+function logout(){ localStorage.removeItem("tw_tok"); localStorage.removeItem("tw_rt"); sessionStorage.removeItem("tw_role"); PROF=null; route(); }
+function switchRole(){ sessionStorage.removeItem("tw_role"); route(); }
+
 let editing = null;
 const toast = t => sessionStorage.setItem("tw_toast", t);
 
+function artForm(e, R, M){
+  const locked = e && R === "desk" && wfOf(e, M) === "published";
+  const tail = R === "chief"
+    ? `<label style="font-weight:400"><input type="checkbox" id="pub" style="width:auto;margin-left:6px" ${!e||e.published?"checked":""}> انشر الآن (لو شلت العلامة يتحفظ كمسودة ومحدش يشوفه)</label>`
+    : R === "desk"
+      ? `<label style="font-weight:400"><input type="checkbox" id="approve" style="width:auto;margin-left:6px" ${e&&wfOf(e,M)==="approved"?"checked":""}> اعتماد الخبر — تمت المراجعة</label>`
+      : `<label style="font-weight:400"><input type="checkbox" id="tosub" style="width:auto;margin-left:6px" checked> إرسال للدسك للمراجعة بعد الحفظ</label>`;
+  return `<div class="box">
+    <h3>${e?"✏️ تعديل خبر":"✍️ خبر جديد"}</h3>
+    ${locked?`<p class="hint">الخبر منشور بالفعل — تعديله من صلاحية رئيس التحرير.</p>`:""}
+    <label>عنوان الخبر</label><input id="t" type="text" placeholder="اكتب العنوان هنا" value="${esc(e?e.title:"")}">
+    <label>القسم</label><select id="c">${CATS.map(c=>`<option ${e&&e.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
+    <label>مكان الخبر في الصفحة الرئيسية</label>
+    <select id="slot">${SLOTS.map(s=>`<option value="${s[0]}" ${e&&slotOf(e,M)===s[0]?"selected":""}>${esc(s[1])}</option>`).join("")}</select>
+    <p class="hint">«الخبر الرئيسي» = السلايدر الكبير أعلى الصفحة. «شريط العاجل» = الشريط المتحرك. «الأكثر قراءة» = القائمة المرقّمة. «تلقائي» = حسب الأحدث.</p>
+    <label>المحافظة (لو الخبر خاص بمحافظة معينة)</label>
+    <select id="gov"><option value="">بدون محافظة</option>${(C.GOVS||[]).map(g=>`<option value="${esc(g)}" ${e&&govOf(e,M)===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
+    <label>ملخص قصير (سطر يظهر تحت العنوان)</label><input id="s" type="text" value="${esc(e?e.summary:"")}">
+    <label>نص الخبر (سطر فاضي بين كل فقرة)</label><textarea id="b" rows="9">${esc(e?e.body:"")}</textarea>
+    <label>صورة الغلاف ${e&&e.image_url?"(سيبها فاضية للإبقاء على الحالية)":"(مطلوبة)"}</label><input type="file" id="f" accept="image/*" data-has="${e&&e.image_url?1:0}">
+    <label>فيديو (اختياري): الصق رابط يوتيوب أو فيسبوك</label><input id="vu" type="text" placeholder="https://youtube.com/..." value="${esc(e&&e.video_url&&!e.video_url.includes("/storage/v1/")?e.video_url:"")}">
+    <label>أو ارفع فيديو من الجهاز (حد أقصى 50 ميجا)</label><input type="file" id="vf" accept="video/*">
+    ${tail}
+    <div id="msg" class="err"></div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn red" onclick="saveArt()">${e?"حفظ التعديل":(R==="editor"?"حفظ وإرسال للدسك":"حفظ الخبر")}</button>
+      ${e?`<button class="btn ghost" onclick="editing=null;route()">إلغاء</button>`:""}
+    </div>
+  </div>`;
+}
+
+function artList(A, M, R){
+  return A.map(a=>{
+    const st = wfOf(a, M), acts = [];
+    if(R === "editor"){
+      if(st === "draft" || st === "review") acts.push(`<a href="#/admin" onclick="editing=${a.id};route()">تعديل</a>`);
+    } else if(R === "desk"){
+      if(st !== "published") acts.push(`<a href="#/admin" onclick="editing=${a.id};route()">مراجعة</a>`);
+      if(st === "draft" || st === "review") acts.push(`<a href="#/admin" onclick="quickSt(${a.id},'approved')">اعتماد</a>`);
+      if(st === "review" || st === "approved") acts.push(`<a href="#/admin" onclick="quickSt(${a.id},'draft')">إرجاع</a>`);
+    } else {
+      acts.push(`<a href="#/admin" onclick="editing=${a.id};route()">تعديل</a>`);
+      if(st !== "published") acts.push(`<a href="#/admin" onclick="quickSt(${a.id},'published')">نشر</a>`);
+      else acts.push(`<a href="#/admin" onclick="quickSt(${a.id},'approved')">إلغاء النشر</a>`);
+      acts.push(`<a href="#/admin" class="del" onclick="delArt(${a.id})">حذف</a>`);
+    }
+    return `<tr><td><a href="#/a/${a.id}" target="_blank">${esc((a.title||"").slice(0,42))}${(a.title||"").length>42?"…":""}</a><br>
+      ${stChip(st)} ${govOf(a,M)?`<span class="stb st-draft">${esc(govOf(a,M))}</span>`:""}
+      <span class="slotb ${slotOf(a,M)?"":"none"}">${esc(slotLabel(slotOf(a,M)))}</span></td>
+      <td style="width:118px"><div class="act">${acts.join("")}</div></td></tr>`;
+  }).join("");
+}
+
+async function quickSt(id, s){
+  try{
+    await api("/rest/v1/articles?id=eq."+id,{method:"PATCH",auth:true,json:{published: s === "published"}});
+    await setWf(id, s);
+    toast(s === "published" ? "تم نشر الخبر على الموقع" : "تم تحديث حالة الخبر");
+    route();
+  }catch(x){ alert("حصل خطأ: " + String(x.message||x).slice(0,120)); }
+}
+
+function pricesBox(P){
+  return `<div class="box"><h3>💰 أسعار اليوم</h3>
+    <table class="adm"><tr><th>السلعة</th><th>اليوم</th><th>أمس</th><th></th></tr>
+    ${P.map(p=>`<tr><td>${esc(p.name)}</td>
+      <td><input class="pt" data-id="${p.id}" type="number" value="${p.today??""}" style="width:72px;padding:4px 6px"></td>
+      <td><input class="py" data-id="${p.id}" type="number" value="${p.yesterday??""}" style="width:72px;padding:4px 6px"></td>
+      <td><a href="#/admin" class="del" onclick="delPrice(${p.id})">حذف</a></td></tr>`).join("")}</table>
+    <div style="margin-top:10px"><button class="btn" onclick="savePrices()">حفظ الأسعار</button></div>
+    <label>إضافة سلعة جديدة</label>
+    <div style="display:flex;gap:6px"><input id="pn" type="text" placeholder="اسم السلعة"><button class="btn ghost" onclick="addPrice()">إضافة</button></div>
+  </div>`;
+}
+function certsBox(K){
+  return `<div class="box"><h3>📜 الأوراق والشهادات</h3>
+    <table class="adm">${K.map(k=>`<tr><td>${esc(k.title)}</td><td style="width:50px"><a href="#/admin" class="del" onclick="delCert(${k.id})">حذف</a></td></tr>`).join("") || `<tr><td class="hint">لا توجد شهادات مضافة</td></tr>`}</table>
+    <label>اسم الشهادة</label><input id="kt" type="text" placeholder="مثال: كارنيه نقابة الصحفيين">
+    <label>صورة الشهادة</label><input type="file" id="kf" accept="image/*">
+    <div style="margin-top:8px"><button class="btn" onclick="addCert()">إضافة شهادة</button></div>
+  </div>`;
+}
+function profileBox(Pr){
+  return `<div class="box"><h3>👤 الملف الشخصي (يظهر في الهيدر وصفحة عن الكاتب)</h3>
+    <div class="prof">${avatar(Pr,"pav")}
+      <div style="flex:1;min-width:200px">
+        <label>الاسم</label><input id="pname" type="text" value="${esc(Pr.name||"")}" placeholder="${esc(C.AUTHOR||"")}">
+        <label>الصورة الشخصية</label><input type="file" id="pphoto" accept="image/*">
+        ${Pr.photo_url?`<label style="font-weight:400"><input type="checkbox" id="pdel" style="width:auto;margin-left:6px"> احذف الصورة الحالية</label>`:""}
+      </div>
+      <button class="btn" onclick="saveProfile()">حفظ</button>
+    </div></div>`;
+}
+function boardBox(){
+  return `<div class="box"><h3>أسماء الهيدر (هيئة التحرير)</h3>
+    <p class="hint">تظهر هذه الأسماء أعلى الصفحة بجانب الشعار وفي الفوتر. عدّل الصفة والاسم والصورة ثم اضغط حفظ.</p>
+    ${(BOARD && BOARD.length ? BOARD : (C.BOARD||[]).map(b=>({title:b[0],name:b[1],photo:""}))).slice(0,3).map((b,i)=>`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+      <input id="bt${i}" type="text" value="${esc(b.title||"")}" placeholder="الصفة">
+      <input id="bn${i}" type="text" value="${esc(b.name||"")}" placeholder="الاسم">
+    </div>
+    <div style="margin-bottom:10px"><input id="bf${i}" type="file" accept="image/*"><input id="bp${i}" type="hidden" value="${esc(b.photo||"")}"></div>`).join("")}
+    <button class="btn" onclick="saveBoard()">حفظ أسماء الهيدر</button></div>`;
+}
+function pinBox(){
+  return `<div class="box"><h3>🔑 أرقام الدخول (PIN)</h3>
+    <p class="hint">لكل صفة رقم دخول خاص. غيّر أي رقم من هنا واضغط حفظ — الرقم القديم يبطُل فورًا.</p>
+    <div class="pingrid">
+      ${["editor","desk","chief"].map(r=>`<div><label>${ROLE_META[r].t}</label>
+        <input id="pinnew_${r}" type="text" inputmode="numeric" autocomplete="off" placeholder="رقم جديد (4 أرقام على الأقل)"></div>`).join("")}
+    </div>
+    <button class="btn" onclick="savePins()">حفظ الأرقام</button></div>`;
+}
+async function savePins(){
+  try{
+    const M = await getHomeCfg();
+    M.roles = M.roles || {};
+    let n = 0;
+    for(const r of ["editor","desk","chief"]){
+      const el = document.getElementById("pinnew_"+r);
+      const v = ((el && el.value) || "").trim();
+      if(v){
+        if(v.length < 4){ alert("الرقم لازم يكون 4 أرقام على الأقل"); return; }
+        M.roles[r] = await hpin(v); n++;
+      }
+    }
+    if(!n){ alert("اكتب رقم جديد الأول"); return; }
+    await saveHomeCfg(M); PINS = M.roles;
+    toast("تم حفظ أرقام الدخول"); route();
+  }catch(x){ alert("حصل خطأ: " + String(x.message||x).slice(0,120)); }
+}
+
 async function admin(){
   if(!LIVE) return `<div class="panel" style="max-width:420px;margin:60px auto;padding:20px">قاعدة البيانات غير موصولة (config.js).</div>`;
-  if(!tok()) return loginScreen();
+  if(!tok() || !role()) return loginScreen();
+  const R = role();
   let A,P,K,Pr,M;
-  try{ [A,P,K,Pr,M] = await Promise.all([getArticles(),getPrices(),getCerts(),getProfile(),getHomeCfg()]); }catch(x){ logout(); return ""; }
+  try{ [A,P,K,Pr,M] = await Promise.all([getArticles(),getPrices(),getCerts(),getProfile(),getHomeCfg()]); }
+  catch(x){ logout(); return ""; }
   const e = editing ? A.find(a => a.id === editing) : null;
   const T = sessionStorage.getItem("tw_toast"); sessionStorage.removeItem("tw_toast");
-  const drafts = A.filter(a => a.published === false).length;
-  const slotLabel = v => (SLOTS.find(s => s[0] === (v||"")) || SLOTS[0])[1];
+  const cnt = s => A.filter(a=>wfOf(a,M)===s).length;
+  const isChief = R === "chief";
+  const queue = A.filter(a=>["draft","review","approved"].includes(wfOf(a,M)));
 
   return `<div class="pub">
-  <div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b>
-    <span><a href="#/">عرض الموقع</a> <a href="#/admin" onclick="logout()">خروج</a></span></div></div>
+  <div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة ${ROLE_META[R].t}</b>
+    <span><a href="#/">عرض الموقع</a> <a href="#/admin" onclick="switchRole()">تغيير الصفة</a> <a href="#/admin" onclick="logout()">خروج</a></span></div></div>
   <div class="adm">
     ${T?`<div class="ok">✔ ${esc(T)}</div>`:""}
     <div class="stats">
-      <div class="stat"><b>${A.length}</b><span>إجمالي الأخبار</span></div>
-      <div class="stat"><b>${A.length-drafts}</b><span>منشور</span></div>
-      <div class="stat"><b>${drafts}</b><span>مسودة</span></div>
-      <div class="stat"><b>${A.filter(a=>slotOf(a,M)==="hero").length||1}</b><span>خبر رئيسي</span></div>
+      <div class="stat"><b>${cnt("draft")}</b><span>مسودة</span></div>
+      <div class="stat"><b>${cnt("review")}</b><span>بانتظار المراجعة</span></div>
+      <div class="stat"><b>${cnt("approved")}</b><span>تمت المراجعة</span></div>
+      <div class="stat"><b>${cnt("published")}</b><span>منشور</span></div>
     </div>
-
-    <div class="box"><h3>👤 الملف الشخصي (يظهر في الهيدر وصفحة عن الكاتب)</h3>
-      <div class="prof">${avatar(Pr,"pav")}
-        <div style="flex:1;min-width:200px">
-          <label>الاسم</label><input id="pname" type="text" value="${esc(Pr.name||"")}" placeholder="${esc(C.AUTHOR||"")}">
-          <label>الصورة الشخصية</label><input type="file" id="pphoto" accept="image/*">
-          ${Pr.photo_url?`<label style="font-weight:400"><input type="checkbox" id="pdel" style="width:auto;margin-left:6px"> احذف الصورة الحالية</label>`:""}
-        </div>
-        <button class="btn" onclick="saveProfile()">حفظ</button>
-      </div></div>
-
-    <div class="box"><h3>أسماء الهيدر (هيئة التحرير)</h3>
-      <p class="hint">تظهر هذه الأسماء أعلى الصفحة بجانب الشعار وفي الفوتر. عدّل الصفة والاسم والصورة ثم اضغط حفظ.</p>
-      ${(BOARD && BOARD.length ? BOARD : (C.BOARD||[]).map(b=>({title:b[0],name:b[1],photo:""}))).slice(0,3).map((b,i)=>`
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-        <input id="bt${i}" type="text" value="${esc(b.title||"")}" placeholder="الصفة">
-        <input id="bn${i}" type="text" value="${esc(b.name||"")}" placeholder="الاسم">
-      </div>
-      <div style="margin-bottom:10px"><input id="bf${i}" type="file" accept="image/*"><input id="bp${i}" type="hidden" value="${esc(b.photo||"")}"></div>`).join("")}
-      <button class="btn" onclick="saveBoard()">حفظ أسماء الهيدر</button>
-    </div>
-
+    ${R === "desk" ? `<div class="box"><h3>🔎 شغل الدسك النهاردة</h3>
+      <p class="hint">راجع الأخبار اللي المحررين بعتوها واعتمدها. النشر على الموقع من صلاحية رئيس التحرير.</p>
+      <table class="adm">${queue.length?artList(queue, M, R):`<tr><td class="hint">مفيش أخبار مستنية المراجعة</td></tr>`}</table></div>` : ""}
+    ${R === "editor" ? `<div class="box"><h3>✍️ شغل المحرر</h3>
+      <p class="hint">اكتب الخبر واحفظه، وهيتبعت للدسك للمراجعة. مش من صلاحيتك النشر أو الحذف أو تعديل الأسعار وأسماء الهيدر.</p></div>` : ""}
     <div class="adm-cols">
-      <div class="box">
-        <h3>${e?"✏️ تعديل خبر":"✍️ خبر جديد"}</h3>
-        <label>عنوان الخبر</label><input id="t" type="text" placeholder="اكتب العنوان هنا" value="${esc(e?e.title:"")}">
-        <label>القسم</label><select id="c">${CATS.map(c=>`<option ${e&&e.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
-        <label>مكان الخبر في الصفحة الرئيسية</label>
-        <select id="slot">${SLOTS.map(s=>`<option value="${s[0]}" ${e&&slotOf(e,M)===s[0]?"selected":""}>${esc(s[1])}</option>`).join("")}</select>
-        <p class="hint">«الخبر الرئيسي» = يظهر في السلايدر الكبير أعلى الصفحة (يمكنك اختيار أكثر من خبر وبيتبدلوا تلقائيًا). «شريط العاجل» = الشريط المتحرك. «الأكثر قراءة» = القائمة المرقّمة. «فيديوهات» و«صور من الحدث» = الأقسام أسفل الصفحة. «تلقائي» = يظهر حسب الأحدث.</p>
-        <label>المحافظة (لو الخبر خاص بمحافظة معينة)</label>
-        <select id="gov"><option value="">بدون محافظة</option>${(C.GOVS||[]).map(g=>`<option value="${esc(g)}" ${e&&govOf(e,M)===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
-        <label>ملخص قصير (سطر يظهر تحت العنوان)</label><input id="s" type="text" value="${esc(e?e.summary:"")}">
-        <label>نص الخبر (سطر فاضي بين كل فقرة)</label><textarea id="b" rows="9">${esc(e?e.body:"")}</textarea>
-        <label>صورة الغلاف ${e&&e.image_url?"(سيبها فاضية للإبقاء على الحالية)":"(مطلوبة)"}</label><input type="file" id="f" accept="image/*" data-has="${e&&e.image_url?1:0}">
-        <label>فيديو (اختياري): الصق رابط يوتيوب أو فيسبوك</label><input id="vu" type="text" placeholder="https://youtube.com/..." value="${esc(e&&e.video_url&&!e.video_url.includes("/storage/v1/")?e.video_url:"")}">
-        <label>أو ارفع فيديو من الجهاز (حد أقصى 50 ميجا)</label><input type="file" id="vf" accept="video/*">
-        <label style="font-weight:400"><input type="checkbox" id="pub" style="width:auto;margin-left:6px" ${!e||e.published?"checked":""}> انشر الآن (لو شلت العلامة يتحفظ كمسودة ومحدش يشوفه)</label>
-        <div id="msg" class="err"></div>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <button class="btn red" onclick="saveArt()">${e?"حفظ التعديل":"نشر الخبر"}</button>
-          ${e?`<button class="btn ghost" onclick="editing=null;route()">إلغاء</button>`:""}
-        </div>
-      </div>
-
+      ${artForm(e, R, M)}
       <div>
         <div class="box"><h3>📝 الأخبار (${A.length})</h3>
-          <table class="adm">${A.map(a=>`<tr>
-            <td><a href="#/a/${a.id}" target="_blank">${esc(a.title.slice(0,40))}${a.title.length>40?"…":""}</a>
-              ${a.published?"":' <span class="slotb none">مسودة</span>'}<br>
-              <span class="slotb ${slotOf(a,M)?"":"none"}">${esc(slotLabel(slotOf(a,M)))}</span>
-              ${govOf(a,M)?` <span class="slotb none">${esc(govOf(a,M))}</span>`:""}</td>
-            <td style="width:92px"><div class="act"><a href="#/admin" onclick="editing=${a.id};route()">تعديل</a><a href="#/admin" class="del" onclick="delArt(${a.id})">حذف</a></div></td>
-          </tr>`).join("")}</table>
-        </div>
-
-        <div class="box"><h3>💰 أسعار اليوم</h3>
-          <table class="adm"><tr><th>السلعة</th><th>اليوم</th><th>أمس</th><th></th></tr>
-          ${P.map(p=>`<tr><td>${esc(p.name)}</td>
-            <td><input class="pt" data-id="${p.id}" type="number" value="${p.today??""}" style="width:72px;padding:4px 6px"></td>
-            <td><input class="py" data-id="${p.id}" type="number" value="${p.yesterday??""}" style="width:72px;padding:4px 6px"></td>
-            <td><a href="#/admin" class="del" onclick="delPrice(${p.id})">حذف</a></td></tr>`).join("")}</table>
-          <div style="margin-top:10px"><button class="btn" onclick="savePrices()">حفظ الأسعار</button></div>
-          <label>إضافة سلعة جديدة</label>
-          <div style="display:flex;gap:6px"><input id="pn" type="text" placeholder="اسم السلعة"><button class="btn ghost" onclick="addPrice()">إضافة</button></div>
-        </div>
-
-        <div class="box"><h3>📜 الأوراق والشهادات</h3>
-          <table class="adm">${K.map(k=>`<tr><td>${esc(k.title)}</td><td style="width:50px"><a href="#/admin" class="del" onclick="delCert(${k.id})">حذف</a></td></tr>`).join("") || `<tr><td class="hint">لا توجد شهادات مضافة</td></tr>`}</table>
-          <label>اسم الشهادة</label><input id="kt" type="text" placeholder="مثال: كارنيه نقابة الصحفيين">
-          <label>صورة الشهادة</label><input type="file" id="kf" accept="image/*">
-          <div style="margin-top:8px"><button class="btn" onclick="addCert()">إضافة شهادة</button></div>
-        </div>
+          <table class="adm">${artList(A, M, R)}</table></div>
+        ${isChief ? pricesBox(P) + certsBox(K) : ""}
       </div>
     </div>
+    ${isChief ? boardBox() + profileBox(Pr) + pinBox() : ""}
   </div></div>`;
 }
 
@@ -648,8 +781,11 @@ async function saveArt(){
   try{
     const slot = (document.getElementById("slot")||{}).value || "";
     const gov = (document.getElementById("gov")||{}).value || "";
+    const R = role();
+    const pubEl = document.getElementById("pub");
+    const published = R === "chief" ? !!(pubEl && pubEl.checked) : false;
     const o = {title:t, category:document.getElementById("c").value, summary:document.getElementById("s").value,
-      body:document.getElementById("b").value, published:document.getElementById("pub").checked};
+      body:document.getElementById("b").value, published:published};
     const f = fi.files[0]; if(f) o.image_url = await upload(f);
     const vf = document.getElementById("vf").files[0], vu = document.getElementById("vu").value.trim();
     if(vf){
@@ -662,8 +798,15 @@ async function saveArt(){
       const r = await api("/rest/v1/articles",{method:"POST",auth:true,headers:{Prefer:"return=representation"},json:o});
       id = (r && r[0] && r[0].id) || null;
     }
-    if(id){ await setMeta(id,"slot",slot); await setMeta(id,"gov",gov); }
-    toast(editing ? "تم حفظ التعديل" : "تم نشر الخبر"); editing = null; route();
+    if(id){
+      await setMeta(id,"slot",slot); await setMeta(id,"gov",gov);
+      let st;
+      if(R === "chief") st = published ? "published" : "approved";
+      else if(R === "desk") st = ((document.getElementById("approve")||{}).checked) ? "approved" : "review";
+      else st = ((document.getElementById("tosub")||{}).checked) ? "review" : "draft";
+      await setWf(id, st);
+    }
+    toast(editing ? "تم حفظ التعديل" : (R === "editor" ? "تم حفظ الخبر وإرساله للدسك" : "تم حفظ الخبر")); editing = null; route();
   }catch(x){ m.textContent = "حصل خطأ: " + String(x.message||x).slice(0,140); }
 }
 async function delArt(id){ if(!confirm("حذف الخبر نهائيًا؟")) return;
