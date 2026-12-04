@@ -1,5 +1,6 @@
 window.CFG={
 SUPABASE_URL:"https://vfmawfqfkshhhagklzfe.supabase.co",
+WATERMARK:"https://vfmawfqfkshhhagklzfe.supabase.co/storage/v1/object/public/images/wm-tamween-a.png",
 ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZmbWF3ZnFma3NoaGhhZ2tsemZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDY1ODIsImV4cCI6MjExMTgyMjU4Mn0.i1m6sfUpd9PlHwk_5qTVgks3HIRQ5p8yOhLO6HdGopQ",
 ADMIN_EMAIL:"admin@tamween-news.com",
 SITE_NAME:"أخبار التموين",
