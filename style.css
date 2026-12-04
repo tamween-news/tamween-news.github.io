@@ -483,6 +483,12 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
   .bcard .ph{width:30px;height:30px;font-size:13px}
   .bcard .tx b{font-size:12.5px}
   .mainnav a{padding:10px 10px;font-size:13px}
+  html{overflow-x:clip}
+  .ftop{flex-wrap:wrap;gap:10px}
+  .ftop .fl{flex:1 1 100%;min-width:0}
+  .ftop .fl b{font-size:19px}
+  .ftop .fl span{font-size:11px}
+  .ftop .feats{width:100%;justify-content:space-between}
   .mainnav::after{content:"";position:absolute;top:0;left:0;width:24px;height:100%;background:linear-gradient(90deg,#05224E,rgba(5,34,78,0));pointer-events:none;z-index:2}
   .hero{height:300px}
   .hero h1{font-size:19px;padding:2px 8px 3px}
