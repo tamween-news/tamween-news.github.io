@@ -127,6 +127,11 @@ function masthead(Pr){
   const n = String(C.SITE_NAME||"أخبار التموين").trim().split(/\s+/);
   const role = C.AUTHOR_ROLE || ["رئيس التحرير","الكاتب الصحفي والإعلامي"];
   return `<header class="masthead"><div class="wrap">
+    <img class="mh-art" src="masthead.svg" alt="">
+    <a class="brand" href="#/">
+      <span class="brand-txt"><span class="b1">${esc(n[0]||"")}</span><span class="b2">${esc(n.slice(1).join(" "))}</span></span>
+      <span class="brand-sub">${esc(C.TAGLINE||"")}</span>
+    </a>
     <div class="mh-left">
       <a class="editor-card" href="#/about">
         <span class="ph">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</span>
@@ -134,11 +139,6 @@ function masthead(Pr){
       </a>
       <img class="mh-build" src="ministry.svg" alt="وزارة التموين والتجارة الداخلية">
     </div>
-    <a class="brand" href="#/">
-      <span class="brand-txt"><span class="b1">${esc(n[0]||"")}</span><span class="b2">${esc(n.slice(1).join(" "))}</span></span>
-      <span class="brand-sub">${esc(C.TAGLINE||"")}</span>
-    </a>
-    <img class="mh-art" src="masthead.svg" alt="">
   </div></header>`;
 }
 function nav(on){
