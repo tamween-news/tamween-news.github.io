@@ -188,7 +188,7 @@ function foot(){
     </div>
     <div class="wrap fnames"><span class="fe">${ICO.pen}</span>${board.map(b=>`<div><span>${esc(b[0])}</span><b>${esc(b[1])}</b></div>`).join("")}<span class="fe">${ICO.eagle}</span></div>
     <div class="wrap fbot">
-      <span>جميع الحقوق محفوظة <b>${esc(C.SITE_NAME||"")}</b> ${new Date().getFullYear()} ©</span>
+      <span>جميع الحقوق محفوظة <b>${esc(FULL())}</b> ${new Date().getFullYear()} ©</span>
       <span class="motto">${esc(C.MOTTO||"")}</span>
       <div class="fsoc">${soc}</div>
     </div>
@@ -537,9 +537,12 @@ async function setWf(id, s){
 const stChip = s => { const m = ST[s] || ST.draft; return `<span class="stb ${m[1]}">${m[0]}</span>`; };
 const slotLabel = v => (SLOTS.find(s => s[0] === (v||"")) || SLOTS[0])[1];
 
+function FULL(){
+  return String(C.FULL_NAME || ("بوابة " + (C.SITE_NAME||"أخبار التموين"))).trim();
+}
 function loginScreen(msg){
-  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
-  <div class="login"><div class="lg"><b>أخبار <i>التموين</i></b><span>اختر صفتك واكتب رقم الدخول</span></div>
+  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(FULL())} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
+  <div class="login"><div class="lg"><b>${esc(FULL())}</b><span>اختر صفتك واكتب رقم الدخول</span></div>
   ${["editor","desk","chief"].map(r=>`<div class="rcard">
     <div class="rh"><span class="ri">${ROLE_META[r].i}</span><div class="rt"><b>${ROLE_META[r].t}</b><span>${ROLE_META[r].d}</span></div></div>
     <div class="rrow"><input id="pin_${r}" type="password" inputmode="numeric" autocomplete="off" placeholder="رقم الدخول" onkeydown="if(event.key==='Enter')enterRole('${r}')">
@@ -597,6 +600,7 @@ function artForm(e, R, M){
     <label>ملخص قصير (سطر يظهر تحت العنوان)</label><input id="s" type="text" value="${esc(e?e.summary:"")}">
     <label>نص الخبر (سطر فاضي بين كل فقرة)</label><textarea id="b" rows="9">${esc(e?e.body:"")}</textarea>
     <label>صورة الغلاف ${e&&e.image_url?"(سيبها فاضية للإبقاء على الحالية)":"(مطلوبة)"}</label><input type="file" id="f" accept="image/*" data-has="${e&&e.image_url?1:0}">
+    <label style="font-weight:400"><input type="checkbox" id="wm" style="width:auto;margin-left:6px" checked> علامة البوابة على الصورة (شيل العلامة لو الصورة من الوزارة أو ممنوع عليها الشعار)</label>
     <label>فيديو (اختياري): الصق رابط يوتيوب أو فيسبوك</label><input id="vu" type="text" placeholder="https://youtube.com/..." value="${esc(e&&e.video_url&&!e.video_url.includes("/storage/v1/")?e.video_url:"")}">
     <label>أو ارفع فيديو من الجهاز (حد أقصى 50 ميجا)</label><input type="file" id="vf" accept="video/*">
     ${tail}
@@ -723,7 +727,7 @@ async function admin(){
   const queue = A.filter(a=>["draft","review","approved"].includes(wfOf(a,M)));
 
   return `<div class="pub">
-  <div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة ${ROLE_META[R].t}</b>
+  <div class="adm-top"><div class="wrap"><b>${esc(FULL())} — لوحة ${ROLE_META[R].t}</b>
     <span><a href="#/">عرض الموقع</a> <a href="#/admin" onclick="switchRole()">تغيير الصفة</a> <a href="#/admin" onclick="logout()">خروج</a></span></div></div>
   <div class="adm">
     ${T?`<div class="ok">✔ ${esc(T)}</div>`:""}
@@ -761,12 +765,12 @@ function stamp(c, lg){
   const g = c.getContext("2d");
   g.globalAlpha = .9; g.drawImage(lg, m, c.height - th - m, tw, th); g.globalAlpha = 1;
 }
-function shrink(f){
+function shrink(f, wm){
   return new Promise(async res=>{
     if(!f.type.startsWith("image/") || f.type === "image/gif") return res(f);
     const u = URL.createObjectURL(f), i = new Image();
     let lg = null;
-    if(C.WATERMARK){
+    if(C.WATERMARK && wm !== false){
       try{ lg = await Promise.race([wmLoad(C.WATERMARK), new Promise(r=>setTimeout(()=>r(null),3000))]); }catch(e){ lg = null; }
     }
     const out = (cv) => cv.toBlob(b=>{ URL.revokeObjectURL(u);
@@ -786,8 +790,8 @@ function shrink(f){
     i.onerror = () => res(f); i.src = u;
   });
 }
-async function upload(f, raw){
-  if(!raw) f = await shrink(f);
+async function upload(f, raw, wm){
+  if(!raw) f = await shrink(f, wm);
   const n = Date.now() + "-" + f.name.replace(/[^\w.]/g,"_");
   const r = await fetch(C.SUPABASE_URL + "/storage/v1/object/images/" + n, {method:"POST",
     headers:{apikey:C.ANON_KEY, Authorization:"Bearer " + tok(), "Content-Type":f.type}, body:f});
@@ -808,7 +812,8 @@ async function saveArt(){
     const published = R === "chief" ? !!(pubEl && pubEl.checked) : false;
     const o = {title:t, category:document.getElementById("c").value, summary:document.getElementById("s").value,
       body:document.getElementById("b").value, published:published};
-    const f = fi.files[0]; if(f) o.image_url = await upload(f);
+    const wmEl = document.getElementById("wm"); const wmOn = wmEl ? !!wmEl.checked : true;
+    const f = fi.files[0]; if(f) o.image_url = await upload(f, false, wmOn);
     const vf = document.getElementById("vf").files[0], vu = document.getElementById("vu").value.trim();
     if(vf){
       if(vf.size > 50*1024*1024){ m.textContent = "الفيديو أكبر من 50 ميجا. ارفعه على يوتيوب والصق الرابط."; return; }
@@ -843,7 +848,7 @@ async function saveBoard(){
       const t = document.getElementById("bt"+i), n = document.getElementById("bn"+i);
       const f = document.getElementById("bf"+i), pv = document.getElementById("bp"+i);
       let photo = (pv && pv.value) || "";
-      if(f && f.files && f.files[0]) photo = await upload(f.files[0]);
+      if(f && f.files && f.files[0]) photo = await upload(f.files[0], false, false);
       arr.push({title:(t&&t.value.trim())||"", name:(n&&n.value.trim())||"", photo:photo});
     }
     M.board = arr.filter(x=>x.name);
@@ -856,7 +861,7 @@ async function saveProfile(){
   const o = {id:1, name:document.getElementById("pname").value.trim()||null, updated_at:new Date().toISOString()};
   try{
     const f = document.getElementById("pphoto").files[0];
-    if(f) o.photo_url = await upload(f);
+    if(f) o.photo_url = await upload(f, false, false);
     else { const d = document.getElementById("pdel"); if(d && d.checked) o.photo_url = null; }
     await api("/rest/v1/profile",{method:"POST",auth:true,headers:{Prefer:"resolution=merge-duplicates"},json:o});
     PROF = null; toast("تم حفظ الملف الشخصي"); route();
@@ -879,7 +884,7 @@ async function delPrice(id){ await api("/rest/v1/prices?id=eq."+id,{method:"DELE
 async function addCert(){
   const t = document.getElementById("kt").value.trim(), f = document.getElementById("kf").files[0];
   if(!t||!f){ alert("اكتب الاسم واختار الصورة"); return; }
-  try{ const u = await upload(f); await api("/rest/v1/certs",{method:"POST",auth:true,json:{title:t,image_url:u}});
+  try{ const u = await upload(f, false, false); await api("/rest/v1/certs",{method:"POST",auth:true,json:{title:t,image_url:u}});
     toast("تمت إضافة الشهادة"); route(); }catch(x){ alert("حصل خطأ أثناء الرفع"); }
 }
 async function delCert(id){ if(!confirm("حذف الشهادة؟")) return;
