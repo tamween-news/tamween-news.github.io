@@ -52,7 +52,7 @@ async function api(path, opt={}){
 const SAMPLE = [{id:1,title:"عنوان تجريبي",category:"الأخبار",summary:"نص تجريبي",body:"نص تجريبي",created_at:new Date().toISOString(),published:true}];
 const getArticles = () => LIVE ? api("/rest/v1/articles?select=*&order=created_at.desc&limit=200",{auth:true}) : Promise.resolve(SAMPLE);
 const getPrices = () => LIVE ? api("/rest/v1/prices?select=*&order=sort.asc") : Promise.resolve([]);
-const getCerts = () => LIVE ? api("/rest/v1/certs?select=*&order=id.asc") : Promise.resolve([]);
+const getCerts = async () => LIVE ? (await api("/rest/v1/certs?select=*&order=id.asc")||[]).filter(k=>k.title!=="__home__") : [];
 let PROF = null;
 async function getProfile(){
   if(PROF) return PROF;
@@ -62,14 +62,13 @@ async function getProfile(){
 }
 /* الصفحة الرئيسية: خريطة توزيع الأخبار (خبر رئيسي / شريط عاجل / أهم الأخبار / فيديو / صور)
    تُحفظ داخل صف الإعدادات في جدول الملف الشخصي (id=2) لتظل قابلة للتعديل من لوحة التحكم بدون أي تعديل بالكود. */
-let HOMECFG = null;
+let HOMECFG = null, CFGID = null;
 async function getHomeCfg(){
   if(HOMECFG) return HOMECFG;
   let o = {};
   try{
-    const r = await api("/rest/v1/profile?select=photo_url&id=eq.2");
-    const raw = (r && r[0] && r[0].photo_url) ? r[0].photo_url : "";
-    o = raw ? JSON.parse(raw) : {};
+    const r = await api("/rest/v1/certs?select=id,image_url&title=eq.__home__");
+    if(r && r[0]){ CFGID = r[0].id; o = r[0].image_url ? JSON.parse(r[0].image_url) : {}; }
   }catch(e){ o = {}; }
   HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}};
   return HOMECFG;
@@ -77,8 +76,13 @@ async function getHomeCfg(){
 const slotOf = (a, M) => (M && M.slots && M.slots[String(a.id)]) || "";
 const govOf  = (a, M) => (M && M.govs  && M.govs[String(a.id)])  || "";
 async function saveHomeCfg(M){
-  await api("/rest/v1/profile", {method:"POST", auth:true, headers:{Prefer:"resolution=merge-duplicates"},
-    json:{id:2, name:"__home__", photo_url:JSON.stringify(M), updated_at:new Date().toISOString()}});
+  const payload = JSON.stringify(M);
+  if(CFGID) await api("/rest/v1/certs?id=eq."+CFGID, {method:"PATCH", auth:true, json:{image_url:payload}});
+  else {
+    const r = await api("/rest/v1/certs", {method:"POST", auth:true, headers:{Prefer:"return=representation"},
+      json:{title:"__home__", image_url:payload}});
+    CFGID = (r && r[0] && r[0].id) || null;
+  }
   HOMECFG = M;
 }
 async function setMeta(id, kind, val){
