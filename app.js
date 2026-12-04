@@ -1,6 +1,7 @@
 /* ===== أخبار التموين — app ===== */
 const C = window.CFG || {};
 const CATS = C.CATS || ["الأخبار","أسعار السلع","البطاقات التموينية","الأسواق","قرارات وزارية","تحقيقات"];
+const SECTIONS = C.SECTIONS || ["أخبار مصر","أخبار رئاسة الجمهورية","أخبار مجلس الوزراء","أخبار وزارة التموين","أخبار حماية المستهلك"];
 const CATCOL = C.CAT_COLORS || {};
 const SLOTS = [["","تلقائي (حسب الأحدث)"],["hero","الخبر الرئيسي (سلايدر أعلى الصفحة)"],["ticker","شريط العاجل"],["sidebar","الأكثر قراءة"],["video","فيديوهات"],["photo","صور من الحدث"]];
 const LIVE = !!(C.SUPABASE_URL && C.ANON_KEY);
@@ -243,6 +244,26 @@ function goSlide(i){
   if(sl.length>1) heroTimer = setInterval(()=>goSlide(heroIdx+1), 7000);
 }
 
+function sectionBlocks(pub){
+  return `<div class="secblocks">`+SECTIONS.map(c=>{
+    const list = pub.filter(a => a.category === c).slice(0,3);
+    return `<section class="panel secblock">
+      <div class="sec-h" style="background:${catColor(c)}">${ICON_FOR(c)} ${esc(c)}<a class="more-link" href="#/c/${encodeURIComponent(c)}">المزيد ←</a></div>
+      ${list.length?`<div class="ngrid">${list.map(ncard).join("")}</div>`:`<div class="empty">لا توجد أخبار في هذا القسم بعد.</div>`}
+    </section>`;}).join("")+`</div>`;
+}
+function sideVid(vid){
+  return `<div class="panel side-media">
+    <div class="sec-h red">${ICO.play} فيديوهات<a class="more-link" href="#/videos">المزيد ←</a></div>
+    <div class="vlist">${vid.length?vid.map(a=>`<a class="vrow" href="#/a/${a.id}"><span class="vi">${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async">`:""}<i class="pl"></i></span><span>${esc(a.title)}</span></a>`).join(""):`<div class="empty">لا توجد فيديوهات بعد</div>`}</div>
+  </div>`;
+}
+function sidePhotos(photos){
+  return `<div class="panel side-media">
+    <div class="sec-h navy">${ICO.cam} صور<a class="more-link" href="#/photos">المزيد ←</a></div>
+    <div class="phgrid sm">${photos.length?photos.map(a=>`<a class="pcard" href="#/a/${a.id}"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async"><span>${esc(a.title)}</span></a>`).join(""):`<div class="empty">لا توجد صور بعد</div>`}</div>
+  </div>`;
+}
 function servicesPanel(){
   const svc = C.SERVICES || [];
   return `<div class="panel" style="margin-bottom:12px">
@@ -266,7 +287,7 @@ function govStrip(){
   const g = C.GOVS || [];
   if(!g.length) return "";
   return `<section class="panel govstrip">
-    <div class="gov-h">${ICO.pin} أخبار التموين في المحافظات</div>
+    <div class="gov-h">${ICO.pin} أخبار التموين في المحافظات<a class="more-link" href="#/govs" style="margin-right:auto;font-size:12px">كل المحافظات ←</a></div>
     <div class="gov-list">${g.map(x=>`<a href="#/g/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>
   </section>`;
 }
@@ -334,7 +355,7 @@ async function home(){
   if(rest.length < 6) rest = rest.concat(pub.filter(a => rest.indexOf(a) === -1 && slides.indexOf(a) === -1));
   rest = rest.slice(0,9);
 
-  const cards = CATS.map(c=>{
+  const cards = CATS.filter(c => SECTIONS.indexOf(c) === -1).map(c=>{
     const a = pub.find(x => x.category === c); if(!a) return "";
     return `<div class="catcard" style="border-top:3px solid ${catColor(c)}">
       <div class="h" style="background:${catColor(c)}">${ICON_FOR(c)} ${esc(c)}<a class="ml" href="#/c/${encodeURIComponent(c)}">المزيد ←</a></div>
@@ -354,19 +375,20 @@ async function home(){
     </div>` : "";
 
   const inner = `<main class="wrap main">
+    <div class="tagline">${esc(C.SECTION_LINE||"")}</div>
     <div class="homegrid">
       ${sideNews(most)}
       ${heroSlider(slides)}
-      <div class="leftcol">${servicesPanel()}${newsBox()}</div>
+      <div class="leftcol">${servicesPanel()}${sideVid(vid)}${sidePhotos(photos)}${newsBox()}</div>
     </div>
     ${govStrip()}
+    ${sectionBlocks(pub)}
     <div class="catcards">${cards}</div>
     <div class="lowgrid">
       <section class="panel"><div class="sec-h red">${ICO.bolt} أحدث الأخبار</div>
         <div class="ngrid">${rest.length?rest.map(ncard).join(""):`<div class="empty">لا مزيد من الأخبار</div>`}</div></section>
       <div>${pricePanel(P,true)}</div>
     </div>
-    ${media}
   </main>`;
   return page("home", A, Pr, inner, M);
 }
