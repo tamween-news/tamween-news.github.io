@@ -550,15 +550,15 @@ async function admin(){
         <button class="btn" onclick="saveProfile()">حفظ</button>
       </div></div>
 
-    <div class="box"><h3>\u{1F465} \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0647\u064a\u062f\u0631 (\u0647\u064a\u0626\u0629 \u0627\u0644\u062a\u062d\u0631\u064a\u0631)</h3>
-      <p class="hint">\u062a\u0638\u0647\u0631 \u0647\u0630\u0647 \u0627\u0644\u0623\u0633\u0645\u0627\u0621 \u0623\u0639\u0644\u0649 \u0627\u0644\u0635\u0641\u062d\u0629 \u0628\u062c\u0627\u0646\u0628 \u0627\u0644\u0634\u0639\u0627\u0631 \u0648\u0641\u064a \u0627\u0644\u0641\u0648\u062a\u0631. \u0639\u062f\u0651\u0644 \u0627\u0644\u0635\u0641\u0629 \u0648\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0635\u0648\u0631\u0629 \u062b\u0645 \u0627\u0636\u063a\u0637 \u062d\u0641\u0638.</p>
+    <div class="box"><h3>أسماء الهيدر (هيئة التحرير)</h3>
+      <p class="hint">تظهر هذه الأسماء أعلى الصفحة بجانب الشعار وفي الفوتر. عدّل الصفة والاسم والصورة ثم اضغط حفظ.</p>
       ${(BOARD && BOARD.length ? BOARD : (C.BOARD||[]).map(b=>({title:b[0],name:b[1],photo:""}))).slice(0,3).map((b,i)=>`
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-        <input id="bt${i}" type="text" value="${esc(b.title||"")}" placeholder="\u0627\u0644\u0635\u0641\u0629">
-        <input id="bn${i}" type="text" value="${esc(b.name||"")}" placeholder="\u0627\u0644\u0627\u0633\u0645">
+        <input id="bt${i}" type="text" value="${esc(b.title||"")}" placeholder="الصفة">
+        <input id="bn${i}" type="text" value="${esc(b.name||"")}" placeholder="الاسم">
       </div>
       <div style="margin-bottom:10px"><input id="bf${i}" type="file" accept="image/*"><input id="bp${i}" type="hidden" value="${esc(b.photo||"")}"></div>`).join("")}
-      <button class="btn" onclick="saveBoard()">\u062d\u0641\u0638 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0647\u064a\u062f\u0631</button>
+      <button class="btn" onclick="saveBoard()">حفظ أسماء الهيدر</button>
     </div>
 
     <div class="adm-cols">
