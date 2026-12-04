@@ -330,7 +330,9 @@ async function home(){
   const vid = pub.filter(a => slotOf(a,M) === "video" || a.video_url).slice(0,3);
   const photos = pub.filter(a => a.image_url && (slotOf(a,M) === "photo" || vid.indexOf(a) === -1)).slice(0,4);
   const used = slides.concat(most, vid, photos);
-  const rest = pub.filter(a => used.indexOf(a) === -1).slice(0,9);
+  let rest = pub.filter(a => used.indexOf(a) === -1);
+  if(rest.length < 6) rest = rest.concat(pub.filter(a => rest.indexOf(a) === -1 && slides.indexOf(a) === -1));
+  rest = rest.slice(0,9);
 
   const cards = CATS.map(c=>{
     const a = pub.find(x => x.category === c); if(!a) return "";
