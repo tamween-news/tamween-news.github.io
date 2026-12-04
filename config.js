@@ -1,1 +1,21 @@
-window.CFG={SUPABASE_URL:"https://vfmawfqfkshhhagklzfe.supabase.co",ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZmbWF3ZnFma3NoaGhhZ2tsemZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDY1ODIsImV4cCI6MjExMTgyMjU4Mn0.i1m6sfUpd9PlHwk_5qTVgks3HIRQ5p8yOhLO6HdGopQ",ADMIN_EMAIL:"admin@tamween-news.com",THEME:"classic",SITE_NAME:"تموين نيوز",TAGLINE:"أخبار التموين والسلع أول بأول",AUTHOR:"الكاتب الصحفي علي سمير",WA:""};
+window.CFG={
+SUPABASE_URL:"https://vfmawfqfkshhhagklzfe.supabase.co",
+ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZmbWF3ZnFma3NoaGhhZ2tsemZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDY1ODIsImV4cCI6MjExMTgyMjU4Mn0.i1m6sfUpd9PlHwk_5qTVgks3HIRQ5p8yOhLO6HdGopQ",
+ADMIN_EMAIL:"admin@tamween-news.com",
+SITE_NAME:"أخبار التموين",
+TAGLINE:"نحو غذاء آمن .. ومجتمع أفضل",
+SUBTAG:"بوابة إخبارية مستقلة متخصصة في التموين والتجارة الداخلية",
+MOTTO:"معاً من أجل سوق عادل .. ومواطن مطمئن",
+AXES:"التموين .. حماية المستهلك .. الأسواق .. الأسعار",
+AUTHOR:"علي سمير",
+AUTHOR_ROLE:["رئيس التحرير","الكاتب الصحفي والإعلامي"],
+BIO:"كاتب صحفي متخصص في تغطية أخبار التموين والأسواق وأسعار السلع وحماية المستهلك.",
+WA:"",
+CATS:["الأخبار","أسعار السلع","البطاقات التموينية","الأسواق","قرارات وزارية","تحقيقات"],
+CAT_COLORS:{"الأخبار":"#123a70","أسعار السلع":"#1c5aa8","البطاقات التموينية":"#1b7a3e","الأسواق":"#c9741a","قرارات وزارية":"#6b2d8b","تحقيقات":"#117a8b"},
+SERVICES:[["مواعيد الصرف","cal","#/c/البطاقات التموينية"],["شكاوى","chat","#/about"],["شكاوى المستهلك","shield","#/c/تحقيقات"],["أسعار السلع","cart","#/prices"]],
+GOVS:["القاهرة","الجيزة","الإسكندرية","الدقهلية","القليوبية","الشرقية","الغربية","المنوفية","البحيرة","دمياط","بورسعيد","الإسماعيلية","السويس","كفر الشيخ","بني سويف","الفيوم","المنيا","أسيوط","سوهاج","قنا","الأقصر","أسوان","البحر الأحمر","الوادي الجديد","مطروح","شمال سيناء","جنوب سيناء"],
+BOARD:[["رئيس مجلس الإدارة وهيئة التحرير","علي سمير"],["المستشار الإعلامي والتنفيذي","الدكتور أحمد كمال"],["المشرف العام","هاني العراقي"]],
+FEATURES:[["مصداقية في نقل الخبر","check"],["تحقق من المعلومات","scale"],["تغطية ميدانية متميزة","cam"],["مع المواطن دائما","people"]],
+SOCIAL:[]
+};
