@@ -44,9 +44,18 @@ const catColor = c => CATCOL[c] || "#123a70";
 
 /* ---------- data ---------- */
 async function api(path, opt={}){
-  const h = {apikey:C.ANON_KEY, Authorization:"Bearer " + (opt.auth && tok() ? tok() : C.ANON_KEY), ...(opt.headers||{})};
-  if(opt.json){ h["Content-Type"]="application/json"; opt.body = JSON.stringify(opt.json); }
-  const r = await fetch(C.SUPABASE_URL + path, {method:opt.method||"GET", headers:h, body:opt.body});
+  if(opt.json) opt.body = JSON.stringify(opt.json);
+  const send = (t) => {
+    const h = {apikey:C.ANON_KEY, Authorization:"Bearer " + t, ...(opt.headers||{})};
+    if(opt.json) h["Content-Type"]="application/json";
+    return fetch(C.SUPABASE_URL + path, {method:opt.method||"GET", headers:h, body:opt.body});
+  };
+  const useAuth = !!(opt.auth && tok());
+  let r = await send(useAuth ? tok() : C.ANON_KEY);
+  if(r.status === 401 && useAuth){
+    localStorage.removeItem("tw_tok"); localStorage.removeItem("tw_rt");
+    r = await send(C.ANON_KEY);
+  }
   if(!r.ok) throw new Error(await r.text());
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
