@@ -1,96 +1,675 @@
-const C=window.CFG,CATS=["الأخبار","أسعار السلع","البطاقات التموينية","الأسواق","قرارات وزارية","تحقيقات"];
-const COL={"الأخبار":"#0f6b3a","أسعار السلع":"#c0392b","البطاقات التموينية":"#2563a8","الأسواق":"#b9770e","قرارات وزارية":"#6c3483","تحقيقات":"#117a8b"};
-const TH=(new URLSearchParams(location.search).get("theme"))||C.THEME||"classic";document.documentElement.className="t-"+TH;
-const LIVE=!!(C.SUPABASE_URL&&C.ANON_KEY);
-const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const num=n=>n==null?"-":Number(n).toLocaleString("ar-EG");
-const fdate=d=>new Date(d).toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"});
-const tok=()=>localStorage.getItem("tw_tok");
-async function api(path,opt={}){
-  const h={apikey:C.ANON_KEY,Authorization:"Bearer "+(opt.auth&&tok()?tok():C.ANON_KEY),...(opt.headers||{})};
-  if(opt.json){h["Content-Type"]="application/json";opt.body=JSON.stringify(opt.json)}
-  const r=await fetch(C.SUPABASE_URL+path,{method:opt.method||"GET",headers:h,body:opt.body});
-  if(!r.ok){let m=await r.text();throw new Error(m)}
-  const t=await r.text();return t?JSON.parse(t):null}
-const SAMPLE=[{id:1,title:"عنوان تجريبي (الموقع غير موصول بقاعدة بيانات بعد)",category:"الأخبار",summary:"نص تجريبي",body:"نص تجريبي",created_at:new Date().toISOString()}];
-async function getArticles(){return LIVE?api("/rest/v1/articles?select=*&order=created_at.desc&limit=100",{auth:true}):SAMPLE}
-async function getCerts(){return LIVE?api("/rest/v1/certs?select=*&order=id.asc"):[]}
-async function getPrices(){return LIVE?api("/rest/v1/prices?select=*&order=sort.asc"):[]}
-let PROF=null;
-async function getProfile(){if(PROF)return PROF;if(!LIVE)return PROF={};try{const r=await api("/rest/v1/profile?select=*&id=eq.1");PROF=(r&&r[0])||{}}catch(x){PROF={}}return PROF}
-const authorName=P=>P&&P.name?P.name:C.AUTHOR;
-const avatar=(P,cls)=>{const c=cls||"av";return P&&P.photo_url?`<div class="${c}"><img src="${esc(P.photo_url)}" alt="" loading="lazy" decoding="async"></div>`:`<div class="${c}">${esc(authorName(P).trim()[0]||"ع")}</div>`};
-const img=a=>a.image_url?`<div class="img" style="background:#ddd"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover"></div>`:`<div class="img" style="background:linear-gradient(135deg,${COL[a.category]||"#0f6b3a"},#1c1f1d)"><span style="font-size:22px;font-weight:700">${esc(a.category)}</span></div>`;
-const card=a=>`<a class="card" href="#/a/${a.id}">${img(a)}<div class="cb"><span class="tag">${esc(a.category)}</span><h3>${esc(a.title)}</h3><div class="meta">${fdate(a.created_at)}</div></div></a>`;
-const head=(on,A,P)=>`<div class="top"><span>${esc(C.TAGLINE)}</span><span>${new Date().toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</span></div>
-<header class="h"><div class="hw"><a class="logo" href="#/"><i>ت</i><span>${esc(C.SITE_NAME)}<small>${esc(authorName(P))}</small></span></a>
-<nav><a href="#/" class="${on==="home"?"on":""}">الرئيسية</a>${CATS.map(c=>`<a href="#/c/${encodeURIComponent(c)}" class="${on===c?"on":""}">${c}</a>`).join("")}<a href="#/about" class="${on==="about"?"on":""}">عن الكاتب</a></nav></div></header>
-<div class="ticker"><div class="tw"><b>عاجل</b><span>${A.slice(0,3).map(a=>esc(a.title)).join(" • ")}</span></div></div>`;
-const foot=P=>`<footer><div class="fw"><div><b>${esc(C.SITE_NAME)}</b><br>جميع الحقوق محفوظة ${esc(authorName(P))}.</div></div></footer>${C.WA?`<a class="wa" href="https://wa.me/${esc(C.WA)}">واتساب</a>`:""}`;
-const ptable=P=>P.length?`<div class="card"><div class="cb"><b>أسعار اليوم</b></div><table><tr><th>السلعة</th><th>اليوم</th><th>أمس</th><th></th></tr>${P.map(p=>{const d=p.today-p.yesterday;return `<tr><td>${esc(p.name)}</td><td>${num(p.today)}</td><td>${num(p.yesterday)}</td><td class="${d>0?"up":d<0?"dn":""}">${d>0?"▲":d<0?"▼":"–"}</td></tr>`}).join("")}</table></div>`:"";
-function video(u){if(!u)return "";let m;const e=esc(u);
- if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/))return `<div class="vid"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen title="video"></iframe></div>`;
- if(/facebook\.com|fb\.watch/.test(u))return `<div class="vid"><iframe loading="lazy" src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false" allowfullscreen title="video"></iframe></div>`;
- return `<video class="vidf" controls preload="none" playsinline src="${e}"></video>`}
-const paras=t=>String(t||"").split(/\n\s*\n|\n/).filter(x=>x.trim()).map(p=>`<p>${esc(p)}</p>`).join("");
-async function home(){const [A,P,Pr]=await Promise.all([getArticles(),getPrices(),getProfile()]);if(!A.length)return head("home",A,Pr)+`<main><p>لا توجد مقالات بعد.</p></main>`+foot(Pr);
-return head("home",A,Pr)+`<main><div class="hero"><a class="card big" href="#/a/${A[0].id}">${img(A[0])}<div class="cb"><span class="tag">${esc(A[0].category)}</span><h3>${esc(A[0].title)}</h3><p>${esc(A[0].summary)}</p><div class="meta">${fdate(A[0].created_at)}</div></div></a><div class="side">${A.slice(1,4).map(a=>`<a class="card" href="#/a/${a.id}"><div class="img" style="background:${COL[a.category]}">${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">`:""}</div><div class="cb"><span class="tag">${esc(a.category)}</span><h3>${esc(a.title)}</h3></div></a>`).join("")}</div></div>
-<div class="cols"><div><h2 class="s">أحدث الأخبار</h2><div class="grid" style="grid-template-columns:repeat(2,1fr)">${A.slice(1).map(card).join("")}</div></div><div><h2 class="s">أسعار السلع</h2>${ptable(P)}</div></div></main>`+foot(Pr)}
-async function cat(c){const [A,Pr]=await Promise.all([getArticles(),getProfile()]);return head(c,A,Pr)+`<main><h2 class="s">${esc(c)}</h2><div class="grid">${A.filter(a=>a.category===c).map(card).join("")||"<p>لا توجد مقالات بعد.</p>"}</div></main>`+foot(Pr)}
-async function art(id){const [A,P,Pr]=await Promise.all([getArticles(),getPrices(),getProfile()]);const a=A.find(x=>x.id==id);if(!a)return head("",A,Pr)+`<main><p>المقال غير موجود.</p></main>`+foot(Pr);
-return head(a.category,A,Pr)+`<main><div class="cols"><article class="art"><span class="tag">${esc(a.category)}</span><h1>${esc(a.title)}</h1><div class="by">${avatar(Pr)}<div><b>${esc(authorName(Pr))}</b><div class="meta">${fdate(a.created_at)}</div></div></div>${img(a)}<p><b>${esc(a.summary)}</b></p>${video(a.video_url)}${paras(a.body)}</article><div>${ptable(P)}</div></div></main>`+foot(Pr)}
-async function about(){const [A,K,Pr]=await Promise.all([getArticles(),getCerts(),getProfile()]);return head("about",A,Pr)+`<main><div class="art"><div class="by" style="margin-bottom:6px">${avatar(Pr,"pav")}<h1 style="margin:0">عن ${esc(authorName(Pr))}</h1></div><p>${esc(C.BIO||"كاتب صحفي متخصص في تغطية أخبار التموين والأسواق وأسعار السلع.")}</p>${K.length?`<h2 class="s">الأوراق والشهادات</h2><div class="cert">${K.map(k=>`<a class="card" href="${esc(k.image_url)}" target="_blank"><img src="${esc(k.image_url)}" alt="" loading="lazy" decoding="async" style="width:100%;height:200px;object-fit:cover"><div class="cb"><b>${esc(k.title)}</b></div></a>`).join("")}</div>`:""}</div></main>`+foot(Pr)}
-// ---------- admin ----------
-async function login(){const e=C.ADMIN_EMAIL,p=document.getElementById("pw").value;
- try{const r=await api("/auth/v1/token?grant_type=password",{method:"POST",json:{email:e,password:p}});localStorage.setItem("tw_tok",r.access_token);localStorage.setItem("tw_rt",r.refresh_token);route()}catch(x){document.getElementById("msg").textContent="كلمة المرور غلط"}}
-function logout(){localStorage.removeItem("tw_tok");route()}
-let editing=null;
-function toast(t){sessionStorage.setItem("tw_toast",t)}
+/* ===== أخبار التموين — app ===== */
+const C = window.CFG || {};
+const CATS = C.CATS || ["الأخبار","أسعار السلع","البطاقات التموينية","الأسواق","قرارات وزارية","تحقيقات"];
+const CATCOL = C.CAT_COLORS || {};
+const SLOTS = [["","تلقائي (حسب الأحدث)"],["hero","الخبر الرئيسي (سلايدر أعلى الصفحة)"],["ticker","شريط العاجل"],["sidebar","الأكثر قراءة"],["video","فيديوهات"],["photo","صور من الحدث"]];
+const LIVE = !!(C.SUPABASE_URL && C.ANON_KEY);
 
-async function admin(){if(!LIVE)return `<div class="art" style="max-width:420px;margin:60px auto">قاعدة البيانات غير موصولة بعد (config.js).</div>`;
- if(!tok())return `<div style="max-width:380px;margin:80px auto" class="art"><h1 style="font-size:22px">لوحة التحكم</h1><label>كلمة المرور</label><input id="pw" type="password" onkeydown="if(event.key==='Enter')login()" autofocus><div id="msg" class="up"></div><button class="btn g" onclick="login()">دخول</button></div>`;
- let A,P,K,Pr;try{[A,P,K,Pr]=await Promise.all([getArticles(),getPrices(),getCerts(),getProfile()])}catch(x){logout();return ""}
- const e=editing?A.find(a=>a.id===editing):null;
- const T=sessionStorage.getItem("tw_toast");sessionStorage.removeItem("tw_toast");
- return `<div class="top"><span>لوحة تحكم ${esc(C.SITE_NAME)}</span><span><a href="#/">عرض الموقع</a> | <a href="#/admin" onclick="logout()">خروج</a></span></div><main>${T?`<div class="ok">✔ ${esc(T)}</div>`:""}
- <div class="card" style="margin-bottom:16px"><div class="cb" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${avatar(Pr,"pav")}<div style="flex:1;min-width:220px"><b style="font-size:17px">👤 الملف الشخصي</b> <span class="meta">الاسم والصورة يظهران على كل مقالاتك وصفحة «عن الكاتب»</span>
- <label>اسمك كما يظهر على المقالات</label><input id="pname" value="${esc(Pr.name||"")}" placeholder="${esc(C.AUTHOR)}">
- <label>صورتك الشخصية (اختياري)</label><input type="file" id="pphoto" accept="image/*" style="margin:4px 0 0">${Pr.photo_url?`<label style="margin:4px 0 0"><input type="checkbox" id="pdel" style="width:auto;margin-left:8px"> احذف الصورة الحالية</label>`:""}</div>
- <div><button class="btn g" onclick="saveProfile()">حفظ الملف الشخصي</button></div></div></div>
- <div class="cols"><div class="art"><h2 class="s" style="margin-top:0">${e?"✏️ تعديل مقال":"✍️ مقال جديد"}</h2>
- <label>عنوان الخبر</label><input id="t" placeholder="اكتب العنوان هنا" value="${esc(e?e.title:"")}"><label>القسم</label><select id="c">${CATS.map(c=>`<option ${e&&e.category===c?"selected":""}>${c}</option>`).join("")}</select>
- <label>ملخص قصير (سطر واحد يظهر تحت العنوان)</label><input id="s" value="${esc(e?e.summary:"")}"><label>النص (سطر فاضي بين كل فقرة)</label><textarea id="b" rows="8">${esc(e?e.body:"")}</textarea>
- <label>صورة الغلاف ${e&&e.image_url?"(سيبها فاضية للإبقاء على الحالية)":"(مطلوبة)"}</label><input type="file" id="f" accept="image/*" data-has="${e&&e.image_url?1:0}">
- <label>فيديو (اختياري): الصق رابط يوتيوب أو فيسبوك</label><input id="vu" placeholder="https://youtube.com/..." value="${esc(e&&e.video_url&&!e.video_url.includes("/storage/v1/")?e.video_url:"")}"><label>أو ارفع فيديو من الموبايل (حد أقصى 50 ميجا، يفضل رابط يوتيوب للفيديوهات الطويلة)</label><input type="file" id="vf" accept="video/*"><label><input type="checkbox" id="pub" style="width:auto;margin-left:8px" ${!e||e.published?"checked":""}> انشر الآن (لو شلت العلامة يتحفظ كمسودة ومحدش يشوفه)</label><div id="msg" class="up"></div>
- <button class="btn big" onclick="saveArt()">${e?"حفظ التعديل":"نشر المقال"}</button> ${e?`<button class="btn g" onclick="editing=null;route()">إلغاء</button>`:""}</div>
- <div><div class="card"><div class="cb"><b>📝 المقالات (${A.length})</b></div><table>${A.map(a=>`<tr><td>${esc(a.title.slice(0,38))}${a.published?"":" (مسودة)"}</td><td><span class="tag">${esc(a.category)}</span></td><td><a href="#/admin" onclick="editing=${a.id};route()">تعديل</a> | <a href="#/admin" onclick="delArt(${a.id})">حذف</a></td></tr>`).join("")}</table></div>
- <div class="card" style="margin-top:12px"><div class="cb"><b>💰 أسعار اليوم</b> <span class="meta">اليوم / أمس</span></div><table>${P.map(p=>`<tr><td>${esc(p.name)}</td><td><input class="pt" data-id="${p.id}" value="${p.today??""}" style="width:70px;margin:0"></td><td><input class="py" data-id="${p.id}" value="${p.yesterday??""}" style="width:70px;margin:0"></td><td><a href="#/admin" onclick="delPrice(${p.id})">حذف</a></td></tr>`).join("")}</table>
- <div class="cb"><button class="btn g" onclick="savePrices()">حفظ الأسعار</button><hr style="margin:10px 0;border:0;border-top:1px solid var(--line)"><input id="pn" placeholder="سلعة جديدة" style="margin:0 0 6px"><button class="btn" onclick="addPrice()">إضافة سلعة</button></div></div>
-  <div class="card" style="margin-top:12px"><div class="cb"><b>📜 الأوراق والشهادات</b></div><table>${K.map(k=>`<tr><td>${esc(k.title)}</td><td><a href="#/admin" onclick="delCert(${k.id})">حذف</a></td></tr>`).join("")}</table><div class="cb"><input id="kt" placeholder="اسم الشهادة" style="margin:0 0 6px"><input type="file" id="kf" accept="image/*" style="margin:0 0 6px"><button class="btn" onclick="addCert()">إضافة شهادة</button></div></div></div></div></main>`}
-function shrink(f){return new Promise(res=>{if(!f.type.startsWith("image/")||f.type==="image/gif")return res(f);const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const M=1100,k=Math.min(1,M/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);res(b?new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):f)},"image/jpeg",.72)};i.onerror=()=>res(f);i.src=u})}
-async function upload(f,raw){if(!raw)f=await shrink(f);const n=Date.now()+"-"+f.name.replace(/[^\w.]/g,"_");const r=await fetch(C.SUPABASE_URL+"/storage/v1/object/images/"+n,{method:"POST",headers:{apikey:C.ANON_KEY,Authorization:"Bearer "+tok(),"Content-Type":f.type},body:f});if(!r.ok)throw new Error(await r.text());return C.SUPABASE_URL+"/storage/v1/object/public/images/"+n}
-async function saveArt(){const m=document.getElementById("msg");const t=document.getElementById("t").value.trim();if(!t){m.textContent="اكتب العنوان";return}
- {const fi=document.getElementById("f");if(!fi.files[0]&&fi.dataset.has!=="1"){m.textContent="اختر صورة الغلاف أولا (كل خبر لازم له صورة)";return}}
- try{const o={title:t,category:document.getElementById("c").value,summary:document.getElementById("s").value,body:document.getElementById("b").value,published:document.getElementById("pub").checked};
- const f=document.getElementById("f").files[0];if(f)o.image_url=await upload(f);
- const vf=document.getElementById("vf").files[0],vu=document.getElementById("vu").value.trim();
- if(vf){if(vf.size>50*1024*1024){m.textContent="الفيديو أكبر من 50 ميجا. ارفعه على يوتيوب والصق الرابط.";return}m.textContent="جاري رفع الفيديو...";o.video_url=await upload(vf,true)}else o.video_url=vu||null;
- if(editing)await api("/rest/v1/articles?id=eq."+editing,{method:"PATCH",auth:true,json:o});else await api("/rest/v1/articles",{method:"POST",auth:true,json:o});
- toast(editing?"تم حفظ التعديل":"تم نشر المقال");editing=null;route()}catch(x){m.textContent="حصل خطأ: "+x.message.slice(0,120)}}
-async function delArt(id){if(!confirm("حذف المقال؟"))return;await api("/rest/v1/articles?id=eq."+id,{method:"DELETE",auth:true});toast("تم حذف المقال");route()}
-async function saveProfile(){const o={id:1,name:document.getElementById("pname").value.trim()||null,updated_at:new Date().toISOString()};
- try{const f=document.getElementById("pphoto").files[0];
- if(f)o.photo_url=await upload(f);
- else{const d=document.getElementById("pdel");if(d&&d.checked)o.photo_url=null}
- await api("/rest/v1/profile",{method:"POST",auth:true,headers:{Prefer:"resolution=merge-duplicates"},json:o});
- PROF=null;toast("تم حفظ الملف الشخصي");route()}catch(x){alert("حصل خطأ: "+x.message.slice(0,120))}}
-async function savePrices(){const ys={};document.querySelectorAll(".py").forEach(i=>ys[i.dataset.id]=i.value);
- for(const i of document.querySelectorAll(".pt")){const v=n=>n===""?null:Number(n);await api("/rest/v1/prices?id=eq."+i.dataset.id,{method:"PATCH",auth:true,json:{today:v(i.value),yesterday:v(ys[i.dataset.id]),updated_at:new Date().toISOString()}})}toast("تم حفظ الأسعار");route()}
-async function addCert(){const t=document.getElementById("kt").value.trim(),f=document.getElementById("kf").files[0];if(!t||!f){alert("اكتب الاسم واختار الصورة");return}try{const u=await upload(f);await api("/rest/v1/certs",{method:"POST",auth:true,json:{title:t,image_url:u}});toast("تمت إضافة الشهادة");route()}catch(x){alert("حصل خطأ")}}
-async function delCert(id){if(!confirm("حذف الشهادة؟"))return;await api("/rest/v1/certs?id=eq."+id,{method:"DELETE",auth:true});toast("تم الحذف");route()}
-async function addPrice(){const n=document.getElementById("pn").value.trim();if(!n)return;await api("/rest/v1/prices",{method:"POST",auth:true,json:{name:n,sort:99}});toast("تمت إضافة السلعة");route()}
-async function delPrice(id){await api("/rest/v1/prices?id=eq."+id,{method:"DELETE",auth:true});route()}
-async function route(){const h=location.hash||"#/";let m,o;
- try{if(h.startsWith("#/admin"))o=await admin();else if(m=h.match(/^#\/a\/(\d+)/))o=await art(m[1]);else if(m=h.match(/^#\/c\/(.+)/))o=await cat(decodeURIComponent(m[1]));else if(h==="#/about")o=await about();else o=await home()}catch(x){o=`<div class="art" style="margin:40px auto;max-width:500px">تعذر تحميل البيانات.</div>`}
- document.body.innerHTML=o}
-addEventListener("hashchange",()=>{route();scrollTo(0,0)});route();
+/* ---------- helpers ---------- */
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => n==null ? "-" : Number(n).toLocaleString("ar-EG");
+const fdate = d => new Date(d).toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"});
+const fday  = d => new Date(d).toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const tok = () => localStorage.getItem("tw_tok");
+const S = (tag,path,sw) => `<svg viewBox="0 0 24 24" width="${sw||16}" height="${sw||16}" fill="currentColor">${path}</svg>`;
+
+const ICO = {
+  home:S("home",'<path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/>',15),
+  search:S("search",'<path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.4l4.2 4.2 1.4-1.4-4.2-4.2A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/>',15),
+  play:S("play",'<path d="M7 4.5 19 12 7 19.5z"/>',15),
+  cam:S("cam",'<path d="M9 3h6l1.5 2H21a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4.5zM12 8a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/>',15),
+  chart:S("chart",'<path d="M4 13h3v8H4zM10.5 7h3v14h-3zM17 3h3v18h-3z"/>',15),
+  bolt:S("bolt",'<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',14),
+  cal:S("cal",'<path d="M7 2v2H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3V2h-2v2H9V2zm13 8v10H4V10zM7 12h4v4H7z"/>',19),
+  chat:S("chat",'<path d="M12 3c5 0 9 3.4 9 7.6 0 4.2-4 7.6-9 7.6-1 0-2-.1-2.9-.4L4 20l1.2-3.2C3.8 15.5 3 13.2 3 10.6 3 6.4 7 3 12 3z"/>',19),
+  shield:S("shield",'<path d="M12 2 4 5v7c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V5zm-1.2 13.2-3.3-3.3 1.4-1.4 1.9 1.9 4.3-4.3 1.4 1.4z"/>',19),
+  cart:S("cart",'<path d="M7 4h2l1 2h11l-2 8H9L7.4 6H4V4zm2 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>',19),
+  mail:S("mail",'<path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm9 7.2L4.6 7v10.5h14.8V7z"/>',15),
+  check:S("check",'<path d="M12 2 4 5v7c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V5zm-1.2 13.2-3.3-3.3 1.4-1.4 1.9 1.9 4.3-4.3 1.4 1.4z"/>',17),
+  scale:S("scale",'<path d="M11 3h2v2h5l3 8h-6a3 3 0 0 0 3 3v2H6v-2a3 3 0 0 0 3-3H3l3-8h5zm-5.2 8h3.6L7.7 6.6zm8.4 0h3.6L15.3 6.6zM11 20h2v2h-2z"/>',17),
+  people:S("people",'<path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM9 14c3.3 0 6 1.8 6 4v2H3v-2c0-2.2 2.7-4 6-4zm8 0c2.8 0 5 1.4 5 3.3V20h-4v-2c0-1.5-.7-2.9-1.9-3.9.3 0 .6-.1.9-.1z"/>',17),
+  fb:S("fb",'<path d="M13.5 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.3-1.5 1.6-1.5h1.6V3.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2v2.2H7.5V13h2.7v8z"/>',14),
+  yt:S("yt",'<path d="M22 8.2s-.2-1.5-.8-2.1c-.8-.8-1.7-.8-2.1-.9C16.9 5 12 5 12 5s-4.9 0-7.1.2c-.4 0-1.3 0-2.1.9C2.2 6.7 2 8.2 2 8.2S1.8 10 1.8 11.8v1.6C1.8 15.2 2 17 2 17s.2 1.5.8 2.1c.8.8 1.8.8 2.2.9 1.6.1 6.9.2 6.9.2s4.9 0 7.1-.2c.4 0 1.3 0 2.1-.9.6-.6.8-2.1.8-2.1s.2-1.8.2-3.6v-1.6c0-1.8-.2-3.6-.2-3.6zM9.8 15V9.2l6.2 2.9z"/>',14),
+  x:S("x",'<path d="M17.5 3h3.1l-6.8 7.8L21.7 21h-5.6l-4.4-5.7L6.6 21H3.5l7.2-8.2L2.8 3h5.7l4 5.2zm-1 16h1.7L7.6 4.7H5.8z"/>',13),
+  ig:S("ig",'<path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.3 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.3 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.3-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.3-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 3.1a6.7 6.7 0 1 0 0 13.4 6.7 6.7 0 0 0 0-13.4zm0 11a4.3 4.3 0 1 1 0-8.6 4.3 4.3 0 0 1 0 8.6zm8.5-11.3a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0z"/>',14),
+  tg:S("tg",'<path d="M21.9 4.3 18.7 20c-.2 1-.9 1.3-1.8.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 9-8.1c.4-.3-.1-.5-.6-.2L6.3 13.4 1.6 12c-1-.3-1-1 .2-1.5L20.5 3.3c.9-.3 1.6.2 1.4 1z"/>',14),
+  pen:S("pen",'<path d="M3 17.2 14.4 5.8l3.8 3.8L6.8 21H3zM15.8 4.4l1.6-1.6a1.4 1.4 0 0 1 2 0l1.8 1.8a1.4 1.4 0 0 1 0 2l-1.6 1.6z"/>',22),
+  eagle:S("eagle",'<path d="M12 2c1.4 0 2.5 1.1 2.5 2.5 0 .6-.2 1.1-.5 1.5l1 .9-.9.3.3 1.5-2.4-1.4-2.4 1.4.3-1.5-.9-.3 1-.9c-.3-.4-.5-.9-.5-1.5C9.5 3.1 10.6 2 12 2zM6 8l-4 3 4.6-.6zM18 8l4 3-4.6-.6zM12 9c3 0 5.5 1.6 6.6 4H17l-1.4 2h-7.2L7 13H5.4C6.5 10.6 9 9 12 9zm-3 8h6l-1 2h-4z"/>',20),
+  pin:S("pin",'<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>',15)
+};
+const svcIco = k => ICO[k] || ICO.cart;
+const ICON_FOR = cat => /سعر|أسعار|الأسواق/.test(cat) ? ICO.chart : /حماي|تحقيق/.test(cat) ? ICO.shield : /بطاق/.test(cat) ? ICO.cal : ICO.bolt;
+const catColor = c => CATCOL[c] || "#123a70";
+
+/* ---------- data ---------- */
+async function api(path, opt={}){
+  const h = {apikey:C.ANON_KEY, Authorization:"Bearer " + (opt.auth && tok() ? tok() : C.ANON_KEY), ...(opt.headers||{})};
+  if(opt.json){ h["Content-Type"]="application/json"; opt.body = JSON.stringify(opt.json); }
+  const r = await fetch(C.SUPABASE_URL + path, {method:opt.method||"GET", headers:h, body:opt.body});
+  if(!r.ok) throw new Error(await r.text());
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+const SAMPLE = [{id:1,title:"عنوان تجريبي",category:"الأخبار",summary:"نص تجريبي",body:"نص تجريبي",created_at:new Date().toISOString(),published:true}];
+const getArticles = () => LIVE ? api("/rest/v1/articles?select=*&order=created_at.desc&limit=200",{auth:true}) : Promise.resolve(SAMPLE);
+const getPrices = () => LIVE ? api("/rest/v1/prices?select=*&order=sort.asc") : Promise.resolve([]);
+const getCerts = () => LIVE ? api("/rest/v1/certs?select=*&order=id.asc") : Promise.resolve([]);
+let PROF = null;
+async function getProfile(){
+  if(PROF) return PROF;
+  if(!LIVE) return (PROF={});
+  try{ const r = await api("/rest/v1/profile?select=*&id=eq.1"); PROF = (r&&r[0]) || {}; }catch(x){ PROF = {}; }
+  return PROF;
+}
+/* الصفحة الرئيسية: خريطة توزيع الأخبار (خبر رئيسي / شريط عاجل / أهم الأخبار / فيديو / صور)
+   تُحفظ داخل صف الإعدادات في جدول الملف الشخصي (id=2) لتظل قابلة للتعديل من لوحة التحكم بدون أي تعديل بالكود. */
+let HOMECFG = null;
+async function getHomeCfg(){
+  if(HOMECFG) return HOMECFG;
+  let o = {};
+  try{
+    const r = await api("/rest/v1/profile?select=photo_url&id=eq.2");
+    const raw = (r && r[0] && r[0].photo_url) ? r[0].photo_url : "";
+    o = raw ? JSON.parse(raw) : {};
+  }catch(e){ o = {}; }
+  HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}};
+  return HOMECFG;
+}
+const slotOf = (a, M) => (M && M.slots && M.slots[String(a.id)]) || "";
+const govOf  = (a, M) => (M && M.govs  && M.govs[String(a.id)])  || "";
+async function saveHomeCfg(M){
+  await api("/rest/v1/profile", {method:"POST", auth:true, headers:{Prefer:"resolution=merge-duplicates"},
+    json:{id:2, name:"__home__", photo_url:JSON.stringify(M), updated_at:new Date().toISOString()}});
+  HOMECFG = M;
+}
+async function setMeta(id, kind, val){
+  const M = await getHomeCfg();
+  const box = kind === "gov" ? M.govs : M.slots;
+  if(val) box[String(id)] = val; else delete box[String(id)];
+  await saveHomeCfg(M);
+}
+const authorName = P => (P && P.name) ? P.name : (C.AUTHOR || "");
+const avatar = (P, cls) => (P && P.photo_url)
+  ? `<div class="${cls||"av"}"><img src="${esc(P.photo_url)}" alt="" loading="lazy" decoding="async"></div>`
+  : `<div class="${cls||"av"}">${esc((authorName(P)||"ع").trim()[0]||"ع")}</div>`;
+
+/* ---------- chrome ---------- */
+const dateStr = () => fday(new Date());
+function timeStr(){
+  const d = new Date(), h = d.getHours(), m = String(d.getMinutes()).padStart(2,"0");
+  const hh = h % 12 === 0 ? 12 : h % 12;
+  const part = h < 12 ? "صباحًا" : h < 16 ? "ظهرًا" : "مساءً";
+  return "الساعة " + hh + ":" + m + " " + part;
+}
+function tickClock(){
+  const a = document.getElementById("ck-d"), b = document.getElementById("ck-t");
+  if(a) a.textContent = dateStr(); if(b) b.textContent = timeStr();
+}
+setInterval(tickClock, 30000);
+
+function socialStrip(){
+  const list = (C.SOCIAL && C.SOCIAL.length) ? C.SOCIAL.map(s=>`<a href="${esc(s[1])}" target="_blank" rel="noopener" aria-label="${esc(s[0])}">${ICO[s[0]]||""}</a>`).join("")
+    : ["fb","yt","x","ig","tg"].map(k=>`<span aria-hidden="true">${ICO[k]}</span>`).join("");
+  return `<div class="tb-soc">${list}</div>`;
+}
+function topbar(){
+  return `<div class="topbar"><div class="wrap">
+    <div class="tb-clock"><span id="ck-d">${dateStr()}</span><span class="sep">•</span><span id="ck-t">${timeStr()}</span></div>
+    <div class="tb-links"><a href="#/about">من نحن</a><a href="#/about">اتصل بنا</a><a href="#" onclick="return goNewsletter(event)">اشتراك في النشرة البريدية</a><a href="#/sitemap">خريطة الموقع</a></div>
+    <form class="tb-search" onsubmit="return doSearch(event)"><input id="q" type="search" placeholder="ابحث في الموقع ..." aria-label="بحث"><button type="submit" aria-label="بحث">${ICO.search}</button></form>
+    ${socialStrip()}
+  </div></div>`;
+}
+function masthead(Pr){
+  const n = String(C.SITE_NAME||"أخبار التموين").trim().split(/\s+/);
+  const role = C.AUTHOR_ROLE || ["رئيس التحرير","الكاتب الصحفي والإعلامي"];
+  return `<header class="masthead"><div class="wrap">
+    <a class="brand" href="#/">
+      <span class="brand-txt"><span class="b1">${esc(n[0]||"")}</span><span class="b2">${esc(n.slice(1).join(" "))}</span></span>
+      <span class="brand-sub">${esc(C.TAGLINE||"")}</span>
+      <span class="brand-sub2">${esc(C.SUBTAG||"")}</span>
+    </a>
+    <img class="mh-art" src="masthead.svg" alt="">
+    <a class="editor-card" href="#/about">
+      <span class="ph">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</span>
+      <span class="tx"><i>${esc(role[0]||"")}</i><i>${esc(role[1]||"")}</i><b>${esc(authorName(Pr))}</b></span>
+    </a>
+  </div></header>`;
+}
+function nav(on){
+  return `<nav class="mainnav"><div class="wrap">
+    <a class="home ${on==="home"?"on":""}" href="#/">${ICO.home}<span>الرئيسية</span></a>
+    ${CATS.map(c=>`<a href="#/c/${encodeURIComponent(c)}" class="${on===c?"on":""}">${esc(c)}</a>`).join("")}
+    <a href="#/govs" class="${on==="govs"?"on":""}">محافظات مصر</a>
+    <a href="#/prices" class="${on==="prices"?"on":""}">أسعار اليوم</a>
+    <a href="#/about" class="${on==="about"?"on":""}">عن الكاتب</a>
+  </div></nav>`;
+}
+function breaking(A, M){
+  const t = A.filter(a => slotOf(a, M) === "ticker");
+  const items = (t.length ? t : A).slice(0,6).map(a => esc(a.title));
+  if(!items.length) return "";
+  const line = items.join(" &nbsp;•&nbsp; ") + " &nbsp;•&nbsp; ";
+  return `<div class="breaking">
+    <div class="lbl">${ICO.bolt} عاجل</div>
+    <div class="tick"><div class="track" id="ticktrack"><span>${line}</span><span aria-hidden="true">${line}</span></div></div>
+    <div class="arrows"><button type="button" onclick="tickStep(1)" aria-label="التالي">›</button><button type="button" onclick="tickStep(-1)" aria-label="السابق">‹</button></div>
+  </div>`;
+}
+let tickOff = 0;
+function tickStep(d){
+  const tr = document.getElementById("ticktrack"); if(!tr) return;
+  tickOff = (tickOff + d * 6 + 40) % 40;
+  tr.style.animationDelay = (-tickOff) + "s";
+}
+function foot(){
+  const board = C.BOARD || [], feats = C.FEATURES || [];
+  const soc = (C.SOCIAL && C.SOCIAL.length)
+    ? C.SOCIAL.map(s=>`<a href="${esc(s[1])}" target="_blank" rel="noopener" aria-label="${esc(s[0])}">${ICO[s[0]]||""}</a>`).join("")
+    : ["fb","yt","x","ig","tg"].map(k=>`<span aria-hidden="true">${ICO[k]}</span>`).join("");
+  return `<footer>
+    <div class="ribbon"></div>
+    <div class="wrap ftop">
+      <div class="fl"><b>أخبار <i>التموين</i></b><span>${esc(C.SUBTAG||C.TAGLINE||"")}</span></div>
+      <div class="feats">${feats.map(f=>`<div>${ICO[f[1]]||ICO.check}${esc(f[0])}</div>`).join("")}</div>
+    </div>
+    <div class="wrap fnames"><span class="fe">${ICO.pen}</span>${board.map(b=>`<div><span>${esc(b[0])}</span><b>${esc(b[1])}</b></div>`).join("")}<span class="fe">${ICO.eagle}</span></div>
+    <div class="wrap fbot">
+      <span>جميع الحقوق محفوظة <b>${esc(C.SITE_NAME||"")}</b> ${new Date().getFullYear()} ©</span>
+      <span class="motto">${esc(C.MOTTO||"")}</span>
+      <div class="fsoc">${soc}</div>
+    </div>
+  </footer>${C.WA?`<a class="wa" href="https://wa.me/${esc(C.WA)}">واتساب</a>`:""}`;
+}
+const page = (on, A, Pr, inner, M) => `<div class="pub">${topbar()}${masthead(Pr)}${nav(on)}${breaking(A, M)}${inner}${foot()}</div>`;
+
+/* ---------- pieces ---------- */
+function thumb(a, cls){
+  if(a.image_url) return `<span class="${cls||"im"}"><img src="${esc(a.image_url)}" alt="${esc(a.title)}" loading="lazy" decoding="async"></span>`;
+  return `<span class="${cls||"im"}" style="display:grid;place-items:center;height:100%;background:linear-gradient(135deg,${catColor(a.category)},#0a2547);color:#fff;font-weight:800;font-size:12px">${esc(a.category||"")}</span>`;
+}
+function sideNews(A, title){
+  const items = A.slice(0,5);
+  return `<aside class="panel side-news">
+    <div class="sec-h red">${ICO.chart} ${esc(title||"أهم الأخبار")}</div>
+    <ul class="side-list">${items.map((a,i)=>`<li><span class="n">${i+1}</span><a href="#/a/${a.id}">${esc(a.title)}</a>${a.image_url?`<span class="th"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async"></span>`:""}</li>`).join("") || `<li class="empty">لا توجد أخبار بعد</li>`}</ul>
+  </aside>`;
+}
+function pricePanel(P, link){
+  if(!P.length) return "";
+  return `<div class="panel"><div class="sec-h navy">${ICO.chart} أسعار اليوم${link?`<a class="more-link" href="#/prices">كل الأسعار ←</a>`:""}</div>
+    <table class="price"><tr><th>السلعة</th><th>اليوم</th><th>أمس</th><th></th></tr>
+    ${P.slice(0,8).map(p=>{const d=(p.today==null||p.yesterday==null)?null:p.today-p.yesterday;
+      return `<tr><td>${esc(p.name)}</td><td>${num(p.today)}</td><td>${num(p.yesterday)}</td><td class="${d>0?"up":d<0?"dn":"fl"}">${d>0?"▲":d<0?"▼":"–"}</td></tr>`}).join("")}
+    </table></div>`;
+}
+const ncard = a => `<a class="ncard" href="#/a/${a.id}">${thumb(a)}<div class="nb"><span class="chip">${esc(a.category)}</span><h3>${esc(a.title)}</h3><div class="meta">${fdate(a.created_at)}</div></div></a>`;
+function video(u){
+  if(!u) return ""; let m; const e = esc(u);
+  if(m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/))([\w-]{11})/))
+    return `<div class="vid"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen title="video"></iframe></div>`;
+  if(/facebook\.com|fb\.watch/.test(u))
+    return `<div class="vid"><iframe loading="lazy" src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false" allowfullscreen title="video"></iframe></div>`;
+  return `<video class="vidf" controls preload="none" playsinline src="${e}"></video>`;
+}
+const paras = t => String(t||"").split(/\n\s*\n|\n/).filter(x=>x.trim()).map(p=>`<p>${esc(p)}</p>`).join("");
+
+function heroSlider(slides){
+  if(!slides.length) return "";
+  return `<div class="hero" id="hero">${slides.map((a,i)=>`
+    <a class="slide ${i===0?"on":""}" href="#/a/${a.id}">
+      ${a.image_url?`<img src="${esc(a.image_url)}" alt="${esc(a.title)}" ${i?"loading=\"lazy\"":"loading=\"eager\""} decoding="async">`
+        :`<span style="display:block;width:100%;height:100%;background:linear-gradient(135deg,${catColor(a.category)},#0a2547)"></span>`}
+      <span class="ov"></span>
+      <span class="cap"><span class="kick">${esc(a.category)}</span><h1>${esc(a.title)}</h1>
+        ${a.summary?`<span class="sum">${esc(a.summary)}</span>`:""}
+        <span class="rd">اقرأ المزيد ←</span></span>
+    </a>`).join("")}
+    ${slides.length>1?`<div class="dots">${slides.map((a,i)=>`<button class="dot ${i===0?"on":""}" type="button" onclick="goSlide(${i})" aria-label="خبر ${i+1}"></button>`).join("")}</div>`:""}
+  </div>`;
+}
+let heroTimer = null, heroIdx = 0;
+function goSlide(i){
+  const h = document.getElementById("hero"); if(!h) return;
+  const sl = h.querySelectorAll(".slide"), dt = h.querySelectorAll(".dot");
+  if(!sl.length) return;
+  heroIdx = (i + sl.length) % sl.length;
+  sl.forEach((s,k)=>s.classList.toggle("on", k===heroIdx));
+  dt.forEach((d,k)=>d.classList.toggle("on", k===heroIdx));
+  clearInterval(heroTimer);
+  if(sl.length>1) heroTimer = setInterval(()=>goSlide(heroIdx+1), 7000);
+}
+
+function servicesPanel(){
+  const svc = C.SERVICES || [];
+  return `<div class="panel" style="margin-bottom:12px">
+    <div class="sec-h navy">${ICO.people} خدمات القارئ</div>
+    <div class="svc">${svc.map(s=>`<a href="${esc(s[2])}"><i>${svcIco(s[1])}</i><span>${esc(s[0])}</span></a>`).join("")}</div>
+  </div>`;
+}
+function newsBox(){
+  return `<div class="panel news-box">
+    <div class="sec-h red">${ICO.mail} تواصل مع التحرير</div>
+    <div class="body">
+      <p>عندك خبر أو صورة من الشارع؟ ابعتلنا</p>
+      <a class="biglink" href="${C.WA?("https://wa.me/"+esc(C.WA)):"#/about"}">${C.WA?"واتساب التحرير":"صفحة التواصل"}</a>
+      <div class="hint2">يتم نشر الأخبار بعد التحقق منها</div>
+    </div>
+  </div>`;
+}
+
+/* ---------- governorates + media pages ---------- */
+function govStrip(){
+  const g = C.GOVS || [];
+  if(!g.length) return "";
+  return `<section class="panel govstrip">
+    <div class="gov-h">${ICO.pin} أخبار التموين في المحافظات</div>
+    <div class="gov-list">${g.map(x=>`<a href="#/g/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>
+  </section>`;
+}
+async function govsPage(){
+  const [A,Pr,M] = await Promise.all([getArticles(),getProfile(),getHomeCfg()]);
+  const pub = A.filter(a => a.published !== false);
+  const g = C.GOVS || [];
+  const count = n => pub.filter(a => govOf(a,M) === n).length;
+  const inner = `<main class="wrap main">
+    <div class="panel" style="margin-bottom:12px"><div class="sec-h red">${ICO.pin} محافظات مصر</div>
+      <div style="padding:10px 12px;font-size:13px;color:var(--mut)">اختر المحافظة لعرض أخبار التموين الخاصة بها</div></div>
+    <div class="govgrid">${g.map(n=>`<a href="#/g/${encodeURIComponent(n)}"><b>${esc(n)}</b><span>${count(n)?count(n)+" خبر":"لا توجد أخبار"}</span></a>`).join("")}</div>
+  </main>`;
+  return page("govs", A, Pr, inner);
+}
+async function govPage(name){
+  const [A,Pr,M] = await Promise.all([getArticles(),getProfile(),getHomeCfg()]);
+  const hit = A.filter(a => a.published !== false && (govOf(a,M) === name || (a.title+" "+a.summary+" "+a.body).includes(name)));
+  const inner = `<main class="wrap main">
+    <div class="panel" style="margin-bottom:12px"><div class="sec-h red">${ICO.pin} أخبار التموين في ${esc(name)}</div>
+      <div style="padding:10px 12px;font-size:13px;color:var(--mut)">عدد الأخبار: <b>${hit.length}</b></div></div>
+    <div class="ngrid" style="padding:0">${hit.length?hit.map(ncard).join(""):`<div class="panel empty">لا توجد أخبار منشورة عن ${esc(name)} بعد. أخبار المحافظة هتظهر هنا أول ما يتم نشرها.</div>`}</div>
+  </main>`;
+  return page("", A, Pr, inner);
+}
+async function videosPage(){
+  const [A,Pr] = await Promise.all([getArticles(),getProfile()]);
+  const list = A.filter(a => a.published !== false && (a.slot === "video" || a.video_url));
+  const inner = `<main class="wrap main"><div class="panel" style="margin-bottom:12px"><div class="sec-h navy">${ICO.play} فيديوهات أخبار التموين</div>
+    <div style="padding:10px 12px;font-size:13px;color:var(--mut)">عدد الفيديوهات: <b>${list.length}</b></div></div>
+    <div class="vidrow" style="padding:0">${list.length?list.map(a=>`<a class="vcard" href="#/a/${a.id}"><span class="body">${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy">`:""}<span class="play"><i></i></span></span><span class="cap">${esc(a.title)}</span></a>`).join(""):`<div class="panel empty">لا توجد فيديوهات منشورة بعد.</div>`}</div>
+  </main>`;
+  return page("", A, Pr, inner);
+}
+async function photosPage(){
+  const [A,Pr] = await Promise.all([getArticles(),getProfile()]);
+  const list = A.filter(a => a.published !== false && a.image_url);
+  const inner = `<main class="wrap main"><div class="panel" style="margin-bottom:12px"><div class="sec-h navy">${ICO.cam} صور من الحدث</div>
+    <div style="padding:10px 12px;font-size:13px;color:var(--mut)">عدد الصور: <b>${list.length}</b></div></div>
+    <div class="phgrid" style="padding:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${list.map(a=>`<a class="pcard" href="#/a/${a.id}"><img src="${esc(a.image_url)}" alt="" loading="lazy" style="height:130px"><span>${esc(a.title)}</span></a>`).join("")}</div>
+  </main>`;
+  return page("", A, Pr, inner);
+}
+function goNewsletter(e){
+  if(e) e.preventDefault();
+  const jump = () => { const i = document.getElementById("nmail"); if(i){ i.scrollIntoView({behavior:"smooth", block:"center"}); i.focus(); } };
+  if(document.getElementById("nmail")) jump(); else { location.hash = "#/"; setTimeout(jump, 900); }
+  return false;
+}
+
+/* ---------- home ---------- */
+async function home(){
+  const [A,P,Pr,M] = await Promise.all([getArticles(),getPrices(),getProfile(),getHomeCfg()]);
+  const pub = A.filter(a => a.published !== false);
+  if(!pub.length) return page("home", A, Pr, `<main class="wrap main"><div class="panel empty">لا توجد أخبار منشورة بعد. ادخل لوحة التحكم وضيف أول خبر.</div></main>`);
+
+  let slides = pub.filter(a => slotOf(a,M) === "hero").slice(0,5);
+  if(!slides.length) slides = pub.slice(0,4);
+  let most = pub.filter(a => slotOf(a,M) === "sidebar").slice(0,5);
+  if(!most.length) most = pub.filter(a => slides.indexOf(a) === -1).slice(0,5);
+  const vid = pub.filter(a => slotOf(a,M) === "video" || a.video_url).slice(0,3);
+  const photos = pub.filter(a => a.image_url && (slotOf(a,M) === "photo" || vid.indexOf(a) === -1)).slice(0,4);
+  const used = slides.concat(most, vid, photos);
+  const rest = pub.filter(a => used.indexOf(a) === -1).slice(0,9);
+
+  const cards = CATS.map(c=>{
+    const a = pub.find(x => x.category === c); if(!a) return "";
+    return `<div class="catcard" style="border-top:3px solid ${catColor(c)}">
+      <div class="h" style="background:${catColor(c)}">${ICON_FOR(c)} ${esc(c)}<a class="ml" href="#/c/${encodeURIComponent(c)}">المزيد ←</a></div>
+      <a class="im" href="#/a/${a.id}">
+        ${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async">`:""}
+        <span class="ov"></span><span class="t">${esc(a.title)}</span>
+      </a></div>`;
+  }).join("");
+
+  const media = (vid.length||photos.length) ? `<div class="mediagrid">
+      <section class="panel"><div class="sec-h navy">${ICO.play} فيديوهات أخبار التموين<a class="more-link" href="#/videos">المزيد من الفيديوهات ←</a></div>
+        <div class="vidrow">${vid.length?vid.map(a=>`<a class="vcard" href="#/a/${a.id}"><span class="body">${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async">`:""}<span class="play"><i></i></span></span><span class="cap">${esc(a.title)}</span></a>`).join(""):`<div class="empty">لا توجد فيديوهات بعد</div>`}</div>
+      </section>
+      <section class="panel"><div class="sec-h navy">${ICO.cam} صور من الحدث<a class="more-link" href="#/photos">المزيد من الصور ←</a></div>
+        <div class="phgrid">${photos.map(a=>`<a class="pcard" href="#/a/${a.id}"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async"><span>${esc(a.title)}</span></a>`).join("")}</div>
+      </section>
+    </div>` : "";
+
+  const inner = `<main class="wrap main">
+    <div class="homegrid">
+      ${sideNews(most)}
+      ${heroSlider(slides)}
+      <div class="leftcol">${servicesPanel()}${newsBox()}</div>
+    </div>
+    ${govStrip()}
+    <div class="catcards">${cards}</div>
+    <div class="lowgrid">
+      <section class="panel"><div class="sec-h red">${ICO.bolt} أحدث الأخبار</div>
+        <div class="ngrid">${rest.length?rest.map(ncard).join(""):`<div class="empty">لا مزيد من الأخبار</div>`}</div></section>
+      <div>${pricePanel(P,true)}</div>
+    </div>
+    ${media}
+  </main>`;
+  return page("home", A, Pr, inner, M);
+}
+
+/* ---------- category / prices ---------- */
+async function cat(c){
+  const [A,Pr] = await Promise.all([getArticles(),getProfile()]);
+  const list = A.filter(a => a.category === c && a.published !== false);
+  const inner = `<main class="wrap main">
+    <div class="panel" style="margin-bottom:12px"><div class="sec-h red">${ICON_FOR(c)} قسم ${esc(c)}</div>
+      <div style="padding:10px 12px;font-size:13px;color:var(--mut)">عدد الأخبار: <b>${list.length}</b></div></div>
+    <div class="ngrid" style="padding:0">${list.length?list.map(ncard).join(""):`<div class="panel empty">لا توجد أخبار في هذا القسم بعد.</div>`}</div>
+  </main>`;
+  return page(c, A, Pr, inner);
+}
+async function pricesPage(){
+  const [A,P,Pr] = await Promise.all([getArticles(),getPrices(),getProfile()]);
+  const inner = `<main class="wrap main"><div class="artgrid">
+    <article class="art"><h1>أسعار السلع التموينية اليوم</h1>
+      <p class="lead">جدول أسعار السلع الأساسية في الأسواق، ويتم تحديثه من إدارة الموقع يوميًا.</p>
+      ${P.length?`<table class="price" style="margin-top:10px"><tr><th>السلعة</th><th>سعر اليوم</th><th>أمس</th><th>التغير</th></tr>
+        ${P.map(p=>{const d=(p.today==null||p.yesterday==null)?null:p.today-p.yesterday;
+          return `<tr><td>${esc(p.name)}</td><td><b>${num(p.today)}</b></td><td>${num(p.yesterday)}</td><td class="${d>0?"up":d<0?"dn":"fl"}">${d>0?"▲ زيادة":d<0?"▼ انخفاض":"– ثابت"}</td></tr>`}).join("")}</table>
+        <p style="font-size:12.5px;color:var(--mut);margin-top:10px">الأسعار استرشادية وتختلف من محافظة لأخرى بحسب المنطقة ونوع المنتج.</p>`:`<p>لا توجد أسعار مسجلة حاليًا.</p>`}
+    </article>
+    <div>${sideNews(A.filter(x=>x.published!==false))}</div>
+  </div></main>`;
+  return page("prices", A, Pr, inner);
+}
+
+/* ---------- article ---------- */
+async function art(id){
+  const [A,P,Pr] = await Promise.all([getArticles(),getPrices(),getProfile()]);
+  const a = A.find(x => x.id == id);
+  if(!a) return page("", A, Pr, `<main class="wrap main"><div class="panel empty">الخبر غير موجود.</div></main>`);
+  const side = A.filter(x => x !== a && x.published !== false).slice(0,5);
+  const inner = `<main class="wrap main"><div class="artgrid">
+    <article class="art">
+      <div class="crumb"><a href="#/">الرئيسية</a> › <a href="#/c/${encodeURIComponent(a.category)}">${esc(a.category)}</a></div>
+      <h1>${esc(a.title)}</h1>
+      <div class="byline">${avatar(Pr)}<div><b>${esc(authorName(Pr))}</b><div class="meta">${fdate(a.created_at)}</div></div></div>
+      ${a.summary?`<p class="lead">${esc(a.summary)}</p>`:""}
+      ${a.image_url?`<img class="cover" src="${esc(a.image_url)}" alt="${esc(a.title)}" loading="eager" decoding="async">`:""}
+      ${video(a.video_url)}
+      ${paras(a.body)}
+      <div class="tagrow"><a href="#/c/${encodeURIComponent(a.category)}">#${esc(a.category)}</a><a href="#/c/${encodeURIComponent(a.category)}">#أخبار_التموين</a></div>
+    </article>
+    <div style="display:flex;flex-direction:column;gap:12px">${sideNews(side)}${pricePanel(P)}</div>
+  </div></main>`;
+  return page(a.category, A, Pr, inner);
+}
+
+/* ---------- about / sitemap / search ---------- */
+async function about(){
+  const [A,K,Pr] = await Promise.all([getArticles(),getCerts(),getProfile()]);
+  const inner = `<main class="wrap main"><div class="artgrid">
+    <article class="art">
+      <div class="byline" style="border-top:0"><div class="pav">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</div>
+        <div><b style="font-size:20px">${esc(authorName(Pr))}</b><div class="meta">${esc((C.AUTHOR_ROLE||[]).join(" — "))}</div></div></div>
+      <p class="lead">${esc(C.BIO||"كاتب صحفي متخصص في تغطية أخبار التموين والأسواق وأسعار السلع.")}</p>
+      <p>نتابع من خلال هذه البوابة كل ما يخص أخبار التموين والسلع التموينية وأسعار الأسواق المحلية وقرارات وزارة التموين والتجارة الداخلية، وما يتصل بحماية المستهلك وضبط الأسواق، مع تغطية مستمرة لخدمات المواطنين ومقررات البطاقات التموينية.</p>
+      ${K.length?`<h2 class="sec-h navy" style="margin-top:16px">${ICO.cam} الأوراق والشهادات</h2><div class="cert">${K.map(k=>`<a href="${esc(k.image_url)}" target="_blank" rel="noopener"><img src="${esc(k.image_url)}" alt="${esc(k.title)}" loading="lazy"><b>${esc(k.title)}</b></a>`).join("")}</div>`:""}
+      <h2 class="sec-h navy" style="margin-top:16px">للتواصل</h2>
+      <p>لإرسال الأخبار أو الاستفسار عن الإعلانات يمكنكم التواصل من خلال إدارة الموقع${C.WA?` أو على واتساب <a href="https://wa.me/${esc(C.WA)}"><b>${esc(C.WA)}</b></a>`:""}.</p>
+    </article>
+    <div>${sideNews(A.filter(x=>x.published!==false))}</div>
+  </div></main>`;
+  return page("about", A, Pr, inner);
+}
+async function sitemap(){
+  const [A,Pr] = await Promise.all([getArticles(),getProfile()]);
+  const pub = A.filter(a => a.published !== false);
+  const inner = `<main class="wrap main"><div class="art">
+    <h1 style="font-size:24px">خريطة الموقع</h1>
+    <h2 class="sec-h navy" style="margin-top:12px">الأقسام</h2>
+    <div class="tagrow" style="border:0">${CATS.map(c=>`<a href="#/c/${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}<a href="#/prices">أسعار اليوم</a></div>
+    <h2 class="sec-h navy" style="margin-top:16px">كل الأخبار</h2>
+    <ul style="padding-right:18px;line-height:2.1">${pub.map(a=>`<li><a href="#/a/${a.id}">${esc(a.title)}</a></li>`).join("")}</ul>
+  </div></main>`;
+  return page("", A, Pr, inner);
+}
+async function search(q){
+  const [A,Pr] = await Promise.all([getArticles(),getProfile()]);
+  const pub = A.filter(a => a.published !== false);
+  const s = String(q||"").trim();
+  const hit = !s ? [] : pub.filter(a => (a.title+" "+a.summary+" "+a.body+" "+a.category).toLowerCase().includes(s.toLowerCase()));
+  const inner = `<main class="wrap main">
+    <div class="panel" style="margin-bottom:12px"><div class="sec-h red">${ICO.search} نتائج البحث عن: ${esc(s)}</div>
+      <div style="padding:10px 12px;font-size:13px;color:var(--mut)">عدد النتائج: <b>${hit.length}</b></div></div>
+    <div class="ngrid" style="padding:0">${hit.length?hit.map(ncard).join(""):`<div class="panel empty">لا توجد نتائج مطابقة. جرّب كلمة أخرى.</div>`}</div>
+  </main>`;
+  return page("", A, Pr, inner);
+}
+function doSearch(e){ e.preventDefault(); const v=(document.getElementById("q")||{}).value||""; location.hash="#/s/"+encodeURIComponent(v.trim()); return false; }
+
+/* ================= ADMIN ================= */
+function loginScreen(){
+  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
+  <div class="login"><div class="lg"><b>أخبار <i>التموين</i></b><span>لوحة تحكم الموقع</span></div>
+    <label>كلمة المرور</label><input id="pw" type="password" onkeydown="if(event.key==='Enter')login()" autofocus>
+    <div id="msg" class="err"></div>
+    <button class="btn red" style="width:100%;margin-top:8px" onclick="login()">دخول</button>
+  </div></div>`;
+}
+async function login(){
+  const p = document.getElementById("pw").value;
+  try{
+    const r = await api("/auth/v1/token?grant_type=password",{method:"POST",json:{email:C.ADMIN_EMAIL,password:p}});
+    localStorage.setItem("tw_tok", r.access_token); localStorage.setItem("tw_rt", r.refresh_token); route();
+  }catch(x){ document.getElementById("msg").textContent = "كلمة المرور غير صحيحة"; }
+}
+function logout(){ localStorage.removeItem("tw_tok"); localStorage.removeItem("tw_rt"); PROF=null; route(); }
+let editing = null;
+const toast = t => sessionStorage.setItem("tw_toast", t);
+
+async function admin(){
+  if(!LIVE) return `<div class="panel" style="max-width:420px;margin:60px auto;padding:20px">قاعدة البيانات غير موصولة (config.js).</div>`;
+  if(!tok()) return loginScreen();
+  let A,P,K,Pr,M;
+  try{ [A,P,K,Pr,M] = await Promise.all([getArticles(),getPrices(),getCerts(),getProfile(),getHomeCfg()]); }catch(x){ logout(); return ""; }
+  const e = editing ? A.find(a => a.id === editing) : null;
+  const T = sessionStorage.getItem("tw_toast"); sessionStorage.removeItem("tw_toast");
+  const drafts = A.filter(a => a.published === false).length;
+  const slotLabel = v => (SLOTS.find(s => s[0] === (v||"")) || SLOTS[0])[1];
+
+  return `<div class="pub">
+  <div class="adm-top"><div class="wrap"><b>${esc(C.SITE_NAME||"")} — لوحة التحكم</b>
+    <span><a href="#/">عرض الموقع</a> <a href="#/admin" onclick="logout()">خروج</a></span></div></div>
+  <div class="adm">
+    ${T?`<div class="ok">✔ ${esc(T)}</div>`:""}
+    <div class="stats">
+      <div class="stat"><b>${A.length}</b><span>إجمالي الأخبار</span></div>
+      <div class="stat"><b>${A.length-drafts}</b><span>منشور</span></div>
+      <div class="stat"><b>${drafts}</b><span>مسودة</span></div>
+      <div class="stat"><b>${A.filter(a=>slotOf(a,M)==="hero").length||1}</b><span>خبر رئيسي</span></div>
+    </div>
+
+    <div class="box"><h3>👤 الملف الشخصي (يظهر في الهيدر وصفحة عن الكاتب)</h3>
+      <div class="prof">${avatar(Pr,"pav")}
+        <div style="flex:1;min-width:200px">
+          <label>الاسم</label><input id="pname" type="text" value="${esc(Pr.name||"")}" placeholder="${esc(C.AUTHOR||"")}">
+          <label>الصورة الشخصية</label><input type="file" id="pphoto" accept="image/*">
+          ${Pr.photo_url?`<label style="font-weight:400"><input type="checkbox" id="pdel" style="width:auto;margin-left:6px"> احذف الصورة الحالية</label>`:""}
+        </div>
+        <button class="btn" onclick="saveProfile()">حفظ</button>
+      </div></div>
+
+    <div class="adm-cols">
+      <div class="box">
+        <h3>${e?"✏️ تعديل خبر":"✍️ خبر جديد"}</h3>
+        <label>عنوان الخبر</label><input id="t" type="text" placeholder="اكتب العنوان هنا" value="${esc(e?e.title:"")}">
+        <label>القسم</label><select id="c">${CATS.map(c=>`<option ${e&&e.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
+        <label>مكان الخبر في الصفحة الرئيسية</label>
+        <select id="slot">${SLOTS.map(s=>`<option value="${s[0]}" ${e&&slotOf(e,M)===s[0]?"selected":""}>${esc(s[1])}</option>`).join("")}</select>
+        <p class="hint">«الخبر الرئيسي» = يظهر في السلايدر الكبير أعلى الصفحة (يمكنك اختيار أكثر من خبر وبيتبدلوا تلقائيًا). «شريط العاجل» = الشريط المتحرك. «الأكثر قراءة» = القائمة المرقّمة. «فيديوهات» و«صور من الحدث» = الأقسام أسفل الصفحة. «تلقائي» = يظهر حسب الأحدث.</p>
+        <label>المحافظة (لو الخبر خاص بمحافظة معينة)</label>
+        <select id="gov"><option value="">بدون محافظة</option>${(C.GOVS||[]).map(g=>`<option value="${esc(g)}" ${e&&govOf(e,M)===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
+        <label>ملخص قصير (سطر يظهر تحت العنوان)</label><input id="s" type="text" value="${esc(e?e.summary:"")}">
+        <label>نص الخبر (سطر فاضي بين كل فقرة)</label><textarea id="b" rows="9">${esc(e?e.body:"")}</textarea>
+        <label>صورة الغلاف ${e&&e.image_url?"(سيبها فاضية للإبقاء على الحالية)":"(مطلوبة)"}</label><input type="file" id="f" accept="image/*" data-has="${e&&e.image_url?1:0}">
+        <label>فيديو (اختياري): الصق رابط يوتيوب أو فيسبوك</label><input id="vu" type="text" placeholder="https://youtube.com/..." value="${esc(e&&e.video_url&&!e.video_url.includes("/storage/v1/")?e.video_url:"")}">
+        <label>أو ارفع فيديو من الجهاز (حد أقصى 50 ميجا)</label><input type="file" id="vf" accept="video/*">
+        <label style="font-weight:400"><input type="checkbox" id="pub" style="width:auto;margin-left:6px" ${!e||e.published?"checked":""}> انشر الآن (لو شلت العلامة يتحفظ كمسودة ومحدش يشوفه)</label>
+        <div id="msg" class="err"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn red" onclick="saveArt()">${e?"حفظ التعديل":"نشر الخبر"}</button>
+          ${e?`<button class="btn ghost" onclick="editing=null;route()">إلغاء</button>`:""}
+        </div>
+      </div>
+
+      <div>
+        <div class="box"><h3>📝 الأخبار (${A.length})</h3>
+          <table class="adm">${A.map(a=>`<tr>
+            <td><a href="#/a/${a.id}" target="_blank">${esc(a.title.slice(0,40))}${a.title.length>40?"…":""}</a>
+              ${a.published?"":' <span class="slotb none">مسودة</span>'}<br>
+              <span class="slotb ${slotOf(a,M)?"":"none"}">${esc(slotLabel(slotOf(a,M)))}</span>
+              ${govOf(a,M)?` <span class="slotb none">${esc(govOf(a,M))}</span>`:""}</td>
+            <td style="width:92px"><div class="act"><a href="#/admin" onclick="editing=${a.id};route()">تعديل</a><a href="#/admin" class="del" onclick="delArt(${a.id})">حذف</a></div></td>
+          </tr>`).join("")}</table>
+        </div>
+
+        <div class="box"><h3>💰 أسعار اليوم</h3>
+          <table class="adm"><tr><th>السلعة</th><th>اليوم</th><th>أمس</th><th></th></tr>
+          ${P.map(p=>`<tr><td>${esc(p.name)}</td>
+            <td><input class="pt" data-id="${p.id}" type="number" value="${p.today??""}" style="width:72px;padding:4px 6px"></td>
+            <td><input class="py" data-id="${p.id}" type="number" value="${p.yesterday??""}" style="width:72px;padding:4px 6px"></td>
+            <td><a href="#/admin" class="del" onclick="delPrice(${p.id})">حذف</a></td></tr>`).join("")}</table>
+          <div style="margin-top:10px"><button class="btn" onclick="savePrices()">حفظ الأسعار</button></div>
+          <label>إضافة سلعة جديدة</label>
+          <div style="display:flex;gap:6px"><input id="pn" type="text" placeholder="اسم السلعة"><button class="btn ghost" onclick="addPrice()">إضافة</button></div>
+        </div>
+
+        <div class="box"><h3>📜 الأوراق والشهادات</h3>
+          <table class="adm">${K.map(k=>`<tr><td>${esc(k.title)}</td><td style="width:50px"><a href="#/admin" class="del" onclick="delCert(${k.id})">حذف</a></td></tr>`).join("") || `<tr><td class="hint">لا توجد شهادات مضافة</td></tr>`}</table>
+          <label>اسم الشهادة</label><input id="kt" type="text" placeholder="مثال: كارنيه نقابة الصحفيين">
+          <label>صورة الشهادة</label><input type="file" id="kf" accept="image/*">
+          <div style="margin-top:8px"><button class="btn" onclick="addCert()">إضافة شهادة</button></div>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+}
+
+/* ---------- admin actions ---------- */
+function shrink(f){
+  return new Promise(res=>{
+    if(!f.type.startsWith("image/") || f.type === "image/gif") return res(f);
+    const u = URL.createObjectURL(f), i = new Image();
+    i.onload = () => {
+      const M = 1100, k = Math.min(1, M/Math.max(i.width,i.height));
+      const c = document.createElement("canvas"); c.width = Math.round(i.width*k); c.height = Math.round(i.height*k);
+      c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+      c.toBlob(b=>{ URL.revokeObjectURL(u); res(b? new File([b], f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}) : f); }, "image/jpeg", .72);
+    };
+    i.onerror = () => res(f); i.src = u;
+  });
+}
+async function upload(f, raw){
+  if(!raw) f = await shrink(f);
+  const n = Date.now() + "-" + f.name.replace(/[^\w.]/g,"_");
+  const r = await fetch(C.SUPABASE_URL + "/storage/v1/object/images/" + n, {method:"POST",
+    headers:{apikey:C.ANON_KEY, Authorization:"Bearer " + tok(), "Content-Type":f.type}, body:f});
+  if(!r.ok) throw new Error(await r.text());
+  return C.SUPABASE_URL + "/storage/v1/object/public/images/" + n;
+}
+async function saveArt(){
+  const m = document.getElementById("msg");
+  const t = document.getElementById("t").value.trim();
+  if(!t){ m.textContent = "اكتب العنوان أولًا"; return; }
+  const fi = document.getElementById("f");
+  if(!fi.files[0] && fi.dataset.has !== "1"){ m.textContent = "اختر صورة الغلاف أولًا (كل خبر لازم يكون له صورة)"; return; }
+  try{
+    const slot = (document.getElementById("slot")||{}).value || "";
+    const gov = (document.getElementById("gov")||{}).value || "";
+    const o = {title:t, category:document.getElementById("c").value, summary:document.getElementById("s").value,
+      body:document.getElementById("b").value, published:document.getElementById("pub").checked};
+    const f = fi.files[0]; if(f) o.image_url = await upload(f);
+    const vf = document.getElementById("vf").files[0], vu = document.getElementById("vu").value.trim();
+    if(vf){
+      if(vf.size > 50*1024*1024){ m.textContent = "الفيديو أكبر من 50 ميجا. ارفعه على يوتيوب والصق الرابط."; return; }
+      m.textContent = "جاري رفع الفيديو..."; o.video_url = await upload(vf, true);
+    } else o.video_url = vu || null;
+    let id = editing;
+    if(editing){ await api("/rest/v1/articles?id=eq."+editing,{method:"PATCH",auth:true,json:o}); }
+    else{
+      const r = await api("/rest/v1/articles",{method:"POST",auth:true,headers:{Prefer:"return=representation"},json:o});
+      id = (r && r[0] && r[0].id) || null;
+    }
+    if(id){ await setMeta(id,"slot",slot); await setMeta(id,"gov",gov); }
+    toast(editing ? "تم حفظ التعديل" : "تم نشر الخبر"); editing = null; route();
+  }catch(x){ m.textContent = "حصل خطأ: " + String(x.message||x).slice(0,140); }
+}
+async function delArt(id){ if(!confirm("حذف الخبر نهائيًا؟")) return;
+  await api("/rest/v1/articles?id=eq."+id,{method:"DELETE",auth:true});
+  try{ await setMeta(id,"slot",""); await setMeta(id,"gov",""); }catch(e){}
+  toast("تم حذف الخبر"); route(); }
+async function saveProfile(){
+  const o = {id:1, name:document.getElementById("pname").value.trim()||null, updated_at:new Date().toISOString()};
+  try{
+    const f = document.getElementById("pphoto").files[0];
+    if(f) o.photo_url = await upload(f);
+    else { const d = document.getElementById("pdel"); if(d && d.checked) o.photo_url = null; }
+    await api("/rest/v1/profile",{method:"POST",auth:true,headers:{Prefer:"resolution=merge-duplicates"},json:o});
+    PROF = null; toast("تم حفظ الملف الشخصي"); route();
+  }catch(x){ alert("حصل خطأ: " + String(x.message||x).slice(0,140)); }
+}
+async function savePrices(){
+  const ys = {}; document.querySelectorAll(".py").forEach(i=>ys[i.dataset.id]=i.value);
+  for(const i of document.querySelectorAll(".pt")){
+    const v = n => n===""?null:Number(n);
+    await api("/rest/v1/prices?id=eq."+i.dataset.id,{method:"PATCH",auth:true,
+      json:{today:v(i.value),yesterday:v(ys[i.dataset.id]),updated_at:new Date().toISOString()}});
+  }
+  toast("تم حفظ الأسعار"); route();
+}
+async function addPrice(){
+  const n = document.getElementById("pn").value.trim(); if(!n) return;
+  await api("/rest/v1/prices",{method:"POST",auth:true,json:{name:n,sort:99}}); toast("تمت إضافة السلعة"); route();
+}
+async function delPrice(id){ await api("/rest/v1/prices?id=eq."+id,{method:"DELETE",auth:true}); route(); }
+async function addCert(){
+  const t = document.getElementById("kt").value.trim(), f = document.getElementById("kf").files[0];
+  if(!t||!f){ alert("اكتب الاسم واختار الصورة"); return; }
+  try{ const u = await upload(f); await api("/rest/v1/certs",{method:"POST",auth:true,json:{title:t,image_url:u}});
+    toast("تمت إضافة الشهادة"); route(); }catch(x){ alert("حصل خطأ أثناء الرفع"); }
+}
+async function delCert(id){ if(!confirm("حذف الشهادة؟")) return;
+  await api("/rest/v1/certs?id=eq."+id,{method:"DELETE",auth:true}); toast("تم الحذف"); route(); }
+
+/* ---------- router ---------- */
+async function route(){
+  const h = location.hash || "#/"; let m, o;
+  try{
+    if(h.startsWith("#/admin")) o = await admin();
+    else if(m = h.match(/^#\/a\/(\d+)/)) o = await art(m[1]);
+    else if(m = h.match(/^#\/c\/(.+)/)) o = await cat(decodeURIComponent(m[1]));
+    else if(m = h.match(/^#\/s\/(.*)$/)) o = await search(decodeURIComponent(m[1]));
+    else if(h === "#/about") o = await about();
+    else if(h === "#/prices") o = await pricesPage();
+    else if(h === "#/sitemap") o = await sitemap();
+    else if(h === "#/videos") o = await videosPage();
+    else if(h === "#/photos") o = await photosPage();
+    else if(h === "#/govs") o = await govsPage();
+    else if(m = h.match(/^#\/g\/(.+)/)) o = await govPage(decodeURIComponent(m[1]));
+    else o = await home();
+  }catch(x){ o = `<div class="panel empty" style="max-width:520px;margin:60px auto">تعذر تحميل البيانات. تأكد من الاتصال بالإنترنت.</div>`; }
+  document.body.innerHTML = o;
+  tickClock();
+  const hv = document.getElementById("hero"); if(hv){ goSlide(0); }
+}
+addEventListener("hashchange", () => { route(); scrollTo(0,0); });
+route();
