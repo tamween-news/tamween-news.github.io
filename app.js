@@ -72,7 +72,7 @@ async function getProfile(){
 }
 /* الصفحة الرئيسية: خريطة توزيع الأخبار (خبر رئيسي / شريط عاجل / أهم الأخبار / فيديو / صور)
    تُحفظ داخل صف الإعدادات في جدول الملف الشخصي (id=2) لتظل قابلة للتعديل من لوحة التحكم بدون أي تعديل بالكود. */
-let HOMECFG = null, CFGID = null;
+let HOMECFG = null, CFGID = null, BOARD = null;
 async function getHomeCfg(){
   if(HOMECFG) return HOMECFG;
   let o = {};
@@ -80,7 +80,8 @@ async function getHomeCfg(){
     const r = await api("/rest/v1/certs?select=id,image_url&title=eq.__home__");
     if(r && r[0]){ CFGID = r[0].id; o = r[0].image_url ? JSON.parse(r[0].image_url) : {}; }
   }catch(e){ o = {}; }
-  HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}};
+  HOMECFG = {slots:(o && o.slots) || {}, govs:(o && o.govs) || {}, board:(o && o.board) || null};
+  BOARD = HOMECFG.board;
   return HOMECFG;
 }
 const slotOf = (a, M) => (M && M.slots && M.slots[String(a.id)]) || "";
@@ -133,22 +134,22 @@ function topbar(){
   </div></div>`;
 }
 function masthead(Pr){
-  const n = String(C.SITE_NAME||"أخبار التموين").trim().split(/\s+/);
-  const role = C.AUTHOR_ROLE || ["رئيس التحرير","الكاتب الصحفي والإعلامي"];
+  const n = String(C.SITE_NAME||"\u0623\u062e\u0628\u0627\u0631 \u0627\u0644\u062a\u0645\u0648\u064a\u0646").trim().split(/\s+/);
+  const board = (BOARD && BOARD.length) ? BOARD : (C.BOARD||[]).map(b=>({title:b[0], name:b[1], photo:""}));
+  const cards = board.map((b,i)=>{
+    const img = b.photo ? b.photo : (i===0 && Pr && Pr.photo_url ? Pr.photo_url : "");
+    const ini = esc(String(b.name||"\u0639").replace(/^\u0627\u0644?\u062f\u0643\u062a\u0648\u0631\s*/,"").trim()[0]||"\u0639");
+    return `<a class="bcard" href="#/about"><span class="ph">${img?`<img src="${esc(img)}" alt="">`:ini}</span><span class="tx"><i>${esc(b.title||"")}</i><b>${esc(b.name||"")}</b></span></a>`;
+  }).join("");
   return `<header class="masthead"><div class="wrap">
     <img class="mh-art" src="masthead.svg" alt="">
     <a class="brand" href="#/">
       <span class="brand-txt"><span class="b1">${esc(n[0]||"")}</span><span class="b2">${esc(n.slice(1).join(" "))}</span></span>
       <span class="brand-sub">${esc(C.TAGLINE||"")}</span>
     </a>
-    <div class="mh-left">
-      <a class="editor-card" href="#/about">
-        <span class="ph">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</span>
-        <span class="tx"><i>${esc(role[0]||"")}</i><b>${esc(authorName(Pr))}</b></span>
-      </a>
-      <img class="mh-build" src="ministry.svg" alt="وزارة التموين والتجارة الداخلية">
-    </div>
-  </div></header>`;
+    <div class="mh-left"><img class="mh-build" src="ministry.svg" alt="ministry"></div>
+  </div>
+  <div class="board-row">${cards}</div></header>`;
 }
 function nav(on){
   const items = C.NAV || [];
@@ -549,6 +550,17 @@ async function admin(){
         <button class="btn" onclick="saveProfile()">حفظ</button>
       </div></div>
 
+    <div class="box"><h3>\u{1F465} \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0647\u064a\u062f\u0631 (\u0647\u064a\u0626\u0629 \u0627\u0644\u062a\u062d\u0631\u064a\u0631)</h3>
+      <p class="hint">\u062a\u0638\u0647\u0631 \u0647\u0630\u0647 \u0627\u0644\u0623\u0633\u0645\u0627\u0621 \u0623\u0639\u0644\u0649 \u0627\u0644\u0635\u0641\u062d\u0629 \u0628\u062c\u0627\u0646\u0628 \u0627\u0644\u0634\u0639\u0627\u0631 \u0648\u0641\u064a \u0627\u0644\u0641\u0648\u062a\u0631. \u0639\u062f\u0651\u0644 \u0627\u0644\u0635\u0641\u0629 \u0648\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0635\u0648\u0631\u0629 \u062b\u0645 \u0627\u0636\u063a\u0637 \u062d\u0641\u0638.</p>
+      ${(BOARD && BOARD.length ? BOARD : (C.BOARD||[]).map(b=>({title:b[0],name:b[1],photo:""}))).slice(0,3).map((b,i)=>`
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+        <input id="bt${i}" type="text" value="${esc(b.title||"")}" placeholder="\u0627\u0644\u0635\u0641\u0629">
+        <input id="bn${i}" type="text" value="${esc(b.name||"")}" placeholder="\u0627\u0644\u0627\u0633\u0645">
+      </div>
+      <div style="margin-bottom:10px"><input id="bf${i}" type="file" accept="image/*"><input id="bp${i}" type="hidden" value="${esc(b.photo||"")}"></div>`).join("")}
+      <button class="btn" onclick="saveBoard()">\u062d\u0641\u0638 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0647\u064a\u062f\u0631</button>
+    </div>
+
     <div class="adm-cols">
       <div class="box">
         <h3>${e?"✏️ تعديل خبر":"✍️ خبر جديد"}</h3>
@@ -658,6 +670,23 @@ async function delArt(id){ if(!confirm("حذف الخبر نهائيًا؟")) re
   await api("/rest/v1/articles?id=eq."+id,{method:"DELETE",auth:true});
   try{ await setMeta(id,"slot",""); await setMeta(id,"gov",""); }catch(e){}
   toast("تم حذف الخبر"); route(); }
+async function saveBoard(){
+  try{
+    const M = await getHomeCfg();
+    const arr = [];
+    for(let i=0;i<3;i++){
+      const t = document.getElementById("bt"+i), n = document.getElementById("bn"+i);
+      const f = document.getElementById("bf"+i), pv = document.getElementById("bp"+i);
+      let photo = (pv && pv.value) || "";
+      if(f && f.files && f.files[0]) photo = await upload(f.files[0]);
+      arr.push({title:(t&&t.value.trim())||"", name:(n&&n.value.trim())||"", photo:photo});
+    }
+    M.board = arr.filter(x=>x.name);
+    await saveHomeCfg(M);
+    BOARD = M.board;
+    toast("saved"); route();
+  }catch(x){ alert("error: " + String(x.message||x).slice(0,140)); }
+}
 async function saveProfile(){
   const o = {id:1, name:document.getElementById("pname").value.trim()||null, updated_at:new Date().toISOString()};
   try{
