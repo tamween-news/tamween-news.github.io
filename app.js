@@ -118,35 +118,34 @@ function socialStrip(){
 }
 function topbar(){
   return `<div class="topbar"><div class="wrap">
-    <div class="tb-clock"><span id="ck-d">${dateStr()}</span><span class="sep">•</span><span id="ck-t">${timeStr()}</span></div>
-    <div class="tb-links"><a href="#/about">من نحن</a><a href="#/about">اتصل بنا</a><a href="#" onclick="return goNewsletter(event)">اشتراك في النشرة البريدية</a><a href="#/sitemap">خريطة الموقع</a></div>
+    <div class="tb-links"><a href="#/about">من نحن</a><a href="#/about">اتصل بنا</a><a href="#/sitemap">خريطة الموقع</a></div>
     <form class="tb-search" onsubmit="return doSearch(event)"><input id="q" type="search" placeholder="ابحث في الموقع ..." aria-label="بحث"><button type="submit" aria-label="بحث">${ICO.search}</button></form>
-    ${socialStrip()}
+    <div class="tb-clock"><span id="ck-d">${dateStr()}</span><span class="sep">•</span><span id="ck-t">${timeStr()}</span></div>
   </div></div>`;
 }
 function masthead(Pr){
   const n = String(C.SITE_NAME||"أخبار التموين").trim().split(/\s+/);
   const role = C.AUTHOR_ROLE || ["رئيس التحرير","الكاتب الصحفي والإعلامي"];
   return `<header class="masthead"><div class="wrap">
+    <div class="mh-left">
+      <a class="editor-card" href="#/about">
+        <span class="ph">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</span>
+        <span class="tx"><i>${esc(role[0]||"")}</i><b>${esc(authorName(Pr))}</b></span>
+      </a>
+      <img class="mh-build" src="ministry.svg" alt="وزارة التموين والتجارة الداخلية">
+    </div>
     <a class="brand" href="#/">
       <span class="brand-txt"><span class="b1">${esc(n[0]||"")}</span><span class="b2">${esc(n.slice(1).join(" "))}</span></span>
       <span class="brand-sub">${esc(C.TAGLINE||"")}</span>
-      <span class="brand-sub2">${esc(C.SUBTAG||"")}</span>
     </a>
     <img class="mh-art" src="masthead.svg" alt="">
-    <a class="editor-card" href="#/about">
-      <span class="ph">${Pr&&Pr.photo_url?`<img src="${esc(Pr.photo_url)}" alt="">`:esc((authorName(Pr)||"ع").trim()[0])}</span>
-      <span class="tx"><i>${esc(role[0]||"")}</i><i>${esc(role[1]||"")}</i><b>${esc(authorName(Pr))}</b></span>
-    </a>
   </div></header>`;
 }
 function nav(on){
+  const items = C.NAV || [];
   return `<nav class="mainnav"><div class="wrap">
-    <a class="home ${on==="home"?"on":""}" href="#/">${ICO.home}<span>الرئيسية</span></a>
-    ${CATS.map(c=>`<a href="#/c/${encodeURIComponent(c)}" class="${on===c?"on":""}">${esc(c)}</a>`).join("")}
-    <a href="#/govs" class="${on==="govs"?"on":""}">محافظات مصر</a>
-    <a href="#/prices" class="${on==="prices"?"on":""}">أسعار اليوم</a>
-    <a href="#/about" class="${on==="about"?"on":""}">عن الكاتب</a>
+    <a class="home ${on==="home"?"on":""}" href="#/" aria-label="الرئيسية">${ICO.home}</a>
+    ${items.map(it=>`<a href="${it[1]}" class="${on===it[0]?"on":""}">${esc(it[0])}</a>`).join("")}
   </div></nav>`;
 }
 function breaking(A, M){
@@ -155,9 +154,9 @@ function breaking(A, M){
   if(!items.length) return "";
   const line = items.join(" &nbsp;•&nbsp; ") + " &nbsp;•&nbsp; ";
   return `<div class="breaking">
-    <div class="lbl">${ICO.bolt} عاجل</div>
+    <div class="lbl">${ICO.bolt} شريط عاجل</div>
     <div class="tick"><div class="track" id="ticktrack"><span>${line}</span><span aria-hidden="true">${line}</span></div></div>
-    <div class="arrows"><button type="button" onclick="tickStep(1)" aria-label="التالي">›</button><button type="button" onclick="tickStep(-1)" aria-label="السابق">‹</button></div>
+    <div class="arrows"><button type="button" onclick="tickStep(-1)" aria-label="السابق">«</button><button type="button" onclick="tickStep(1)" aria-label="التالي">»</button></div>
   </div>`;
 }
 let tickOff = 0;
@@ -253,15 +252,18 @@ function sectionBlocks(pub){
     </section>`;}).join("")+`</div>`;
 }
 function sideVid(vid){
+  if(!vid.length) return "";
+  const v = vid[0];
   return `<div class="panel side-media">
-    <div class="sec-h red">${ICO.play} فيديوهات<a class="more-link" href="#/videos">المزيد ←</a></div>
-    <div class="vlist">${vid.length?vid.map(a=>`<a class="vrow" href="#/a/${a.id}"><span class="vi">${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async">`:""}<i class="pl"></i></span><span>${esc(a.title)}</span></a>`).join(""):`<div class="empty">لا توجد فيديوهات بعد</div>`}</div>
+    <div class="sec-h red">${ICO.play} فيديوهات أخبار التموين<a class="more-link" href="#/videos">المزيد ←</a></div>
+    <a class="vbig" href="#/a/${v.id}">${v.image_url?`<img src="${esc(v.image_url)}" alt="" loading="lazy" decoding="async">`:""}<span class="play"><i></i></span><span class="vcap">${esc(v.title)}</span></a>
   </div>`;
 }
 function sidePhotos(photos){
+  if(!photos.length) return "";
   return `<div class="panel side-media">
-    <div class="sec-h navy">${ICO.cam} صور<a class="more-link" href="#/photos">المزيد ←</a></div>
-    <div class="phgrid sm">${photos.length?photos.map(a=>`<a class="pcard" href="#/a/${a.id}"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async"><span>${esc(a.title)}</span></a>`).join(""):`<div class="empty">لا توجد صور بعد</div>`}</div>
+    <div class="sec-h navy">${ICO.cam} صور من الحدث<a class="more-link" href="#/photos">المزيد ←</a></div>
+    <div class="phgrid sm">${photos.slice(0,4).map(a=>`<a class="pcard" href="#/a/${a.id}"><img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async"><span>${esc(a.title)}</span></a>`).join("")}</div>
   </div>`;
 }
 function servicesPanel(){
@@ -355,14 +357,18 @@ async function home(){
   if(rest.length < 6) rest = rest.concat(pub.filter(a => rest.indexOf(a) === -1 && slides.indexOf(a) === -1));
   rest = rest.slice(0,9);
 
-  const cards = CATS.filter(c => SECTIONS.indexOf(c) === -1).map(c=>{
-    const a = pub.find(x => x.category === c); if(!a) return "";
-    return `<div class="catcard" style="border-top:3px solid ${catColor(c)}">
-      <div class="h" style="background:${catColor(c)}">${ICON_FOR(c)} ${esc(c)}<a class="ml" href="#/c/${encodeURIComponent(c)}">المزيد ←</a></div>
-      <a class="im" href="#/a/${a.id}">
-        ${a.image_url?`<img src="${esc(a.image_url)}" alt="" loading="lazy" decoding="async">`:""}
-        <span class="ov"></span><span class="t">${esc(a.title)}</span>
-      </a></div>`;
+  const CARD5 = C.CARDS5 || [];
+  const pick = cat => { const a = pub.find(x => x.category === cat && x.image_url); return a ? a.image_url : ((pub.find(x=>x.image_url)||{}).image_url || ""); };
+  const cards = CARD5.map(c=>{
+    const img = pick(c[3]);
+    return `<div class="c5">
+      <div class="c5-h">${esc(c[0])}</div>
+      <div class="c5-b">
+        ${img?`<img src="${esc(img)}" alt="" loading="lazy" decoding="async">`:""}
+        ${c[4]?`<ul class="c5-l">${c[4].map(b=>`<li>${esc(b)}</li>`).join("")}</ul>`:`<p class="c5-cap">${esc(c[2]||"")}</p>`}
+      </div>
+      <a class="c5-m" href="${c[1]}">المزيد «</a>
+    </div>`;
   }).join("");
 
   const media = (vid.length||photos.length) ? `<div class="mediagrid">
@@ -375,15 +381,13 @@ async function home(){
     </div>` : "";
 
   const inner = `<main class="wrap main">
-    <div class="tagline">${esc(C.SECTION_LINE||"")}</div>
     <div class="homegrid">
-      ${sideNews(most)}
+      ${sideNews(most,"أهم الأخبار الآن")}
       ${heroSlider(slides)}
-      <div class="leftcol">${servicesPanel()}${sideVid(vid)}${sidePhotos(photos)}${newsBox()}</div>
+      <div class="leftcol">${sideVid(vid)}${sidePhotos(photos)}</div>
     </div>
-    ${govStrip()}
+    <div class="cards5">${cards}</div>
     ${sectionBlocks(pub)}
-    <div class="catcards">${cards}</div>
     <div class="lowgrid">
       <section class="panel"><div class="sec-h red">${ICO.bolt} أحدث الأخبار</div>
         <div class="ngrid">${rest.length?rest.map(ncard).join(""):`<div class="empty">لا مزيد من الأخبار</div>`}</div></section>
