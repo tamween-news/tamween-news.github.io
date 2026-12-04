@@ -468,3 +468,34 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
 .bcard .tx b{font-size:13.5px;font-weight:900;color:var(--navy2)}
 .masthead .wrap{min-height:170px}
 @media(max-width:860px){.board-row{padding:0 10px 10px}.bcard{min-width:0;width:100%}}
+
+/* ---------- mobile performance & layout pass ---------- */
+@media(max-width:600px){
+  .topbar .wrap{height:auto;padding:6px 10px;gap:6px}
+  .tb-links{display:none}
+  .masthead .wrap{min-height:0;padding:10px 10px 4px;grid-template-columns:1fr}
+  .mh-art{height:78px;min-width:0;margin:0 auto}
+  .mh-build{display:none}
+  .brand-txt{font-size:34px;letter-spacing:-1px}
+  .brand-sub{font-size:12px;line-height:1.6;padding:0 4px}
+  .board-row{gap:6px;padding:0 8px 8px}
+  .bcard{min-width:0;width:100%;padding:5px 9px}
+  .bcard .ph{width:30px;height:30px;font-size:13px}
+  .bcard .tx b{font-size:12.5px}
+  .mainnav a{padding:10px 10px;font-size:13px}
+  .hero{height:300px}
+  .hero h1{font-size:19px;padding:2px 8px 3px}
+  .hero .sum{font-size:12.5px}
+  .cards5{grid-template-columns:1fr 1fr;gap:8px}
+  .c5-b{min-height:0}
+  .c5-b img{height:96px}
+  .secblock .ncard .im img{height:132px}
+  .secblocks{gap:8px}
+  .wrap{padding:0 10px}
+  .ngrid{padding:8px;gap:8px}
+  .panel,.c5{box-shadow:none}
+  .pcard img{height:96px}
+  .vbig img{height:150px}
+  body{font-size:14.5px}
+}
+@media(max-width:400px){.cards5{grid-template-columns:1fr}.brand-txt{font-size:30px}}
