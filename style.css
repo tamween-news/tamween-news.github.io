@@ -394,7 +394,7 @@ table.adm .act a.del{background:#fdecef;color:#a90d24}
   letter-spacing:.2px;box-shadow:0 3px 10px rgba(5,34,78,.18)}
 .secblocks{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
 .secblock{overflow:hidden}
-.secblock .ngrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.secblock .ngrid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .secblock .ncard .im img{height:130px}
 .secblock .ncard h3{font-size:13.5px}
 .side-media{margin-bottom:12px;overflow:hidden}
