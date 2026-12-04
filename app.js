@@ -541,8 +541,8 @@ function FULL(){
   return String(C.FULL_NAME || ("بوابة " + (C.SITE_NAME||"أخبار التموين"))).trim();
 }
 function loginScreen(msg){
-  return `<div class="pub"><div class="adm-top"><div class="wrap"><b>${esc(FULL())} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
-  <div class="login"><div class="lg"><b>${esc(FULL())}</b><span>اختر صفتك واكتب رقم الدخول</span></div>
+  return `<div class="pub"><div class="adm-top"><div class="wrap"><b><img src="${esc(C.LOGO||"")}" alt="" style="height:26px;vertical-align:middle;margin-left:8px">${esc(FULL())} — لوحة التحكم</b><a href="#/">عرض الموقع</a></div></div>
+  <div class="login"><div class="lg"><img src="${esc(C.LOGO||"")}" alt="" style="width:116px;height:116px;object-fit:contain;display:block;margin:0 auto 6px"><b>${esc(FULL())}</b><span>اختر صفتك واكتب رقم الدخول</span></div>
   ${["editor","desk","chief"].map(r=>`<div class="rcard">
     <div class="rh"><span class="ri">${ROLE_META[r].i}</span><div class="rt"><b>${ROLE_META[r].t}</b><span>${ROLE_META[r].d}</span></div></div>
     <div class="rrow"><input id="pin_${r}" type="password" inputmode="numeric" autocomplete="off" placeholder="رقم الدخول" onkeydown="if(event.key==='Enter')enterRole('${r}')">
@@ -727,7 +727,7 @@ async function admin(){
   const queue = A.filter(a=>["draft","review","approved"].includes(wfOf(a,M)));
 
   return `<div class="pub">
-  <div class="adm-top"><div class="wrap"><b>${esc(FULL())} — لوحة ${ROLE_META[R].t}</b>
+  <div class="adm-top"><div class="wrap"><b><img src="${esc(C.LOGO||"")}" alt="" style="height:26px;vertical-align:middle;margin-left:8px">${esc(FULL())} — لوحة ${ROLE_META[R].t}</b>
     <span><a href="#/">عرض الموقع</a> <a href="#/admin" onclick="switchRole()">تغيير الصفة</a> <a href="#/admin" onclick="logout()">خروج</a></span></div></div>
   <div class="adm">
     ${T?`<div class="ok">✔ ${esc(T)}</div>`:""}
